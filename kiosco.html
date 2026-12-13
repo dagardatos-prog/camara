@@ -61,7 +61,6 @@
     .btn-sec { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; }
     .btn-pri { background: #10b981; color: #022c22; }
     .btn-warn { background: #f59e0b; color: #020617; }
-    .btn-red { background: #dc2626; color: #ffffff; }
 
     .k-main {
       flex: 1;
@@ -87,19 +86,15 @@
       justify-content: center;
       min-height: 0;
     }
-    .k-visor video {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
+    .k-visor video { width: 100%; height: 100%; object-fit: cover; }
     .k-visor.espejo video { transform: scaleX(-1); }
     .k-overlay-guia {
       position: absolute; inset: 0; pointer-events: none;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
     }
     .k-marco-rostro {
-      width: min(56vw, 270px);
-      height: min(68vw, 340px);
+      width: clamp(200px, 34vmin, 275px);
+      height: clamp(260px, 46vmin, 355px);
       border-radius: 50%;
       border: 3px dashed rgba(52, 211, 153, 0.75);
       box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.35);
@@ -137,11 +132,6 @@
     .k-resultado-banner.ingreso { background: rgba(6, 78, 59, 0.92); border: 4px solid #10b981; }
     .k-resultado-banner.salida { background: rgba(30, 58, 138, 0.92); border: 4px solid #38bdf8; }
     .k-resultado-banner.error { background: rgba(127, 29, 29, 0.93); border: 4px solid #ef4444; }
-    .k-res-foto {
-      width: 112px; height: 140px; border-radius: 14px;
-      object-fit: cover; border: 3px solid #fff; background: #0f172a;
-      margin-bottom: 14px; display: none;
-    }
     .k-res-iniciales {
       width: 100px; height: 100px; border-radius: 50%;
       background: rgba(255,255,255,0.18); border: 3px solid #fff;
@@ -173,10 +163,7 @@
     .k-stat-n { font-size: 22px; font-weight: 900; color: #34d399; }
     .k-stat-l { font-size: 11px; color: #94a3b8; font-weight: 600; }
     .k-lista-titulo { font-size: 12px; font-weight: 800; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.6px; }
-    .k-lista {
-      flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 7px;
-      min-height: 0;
-    }
+    .k-lista { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; min-height: 0; }
     .k-item {
       background: #1e293b; border-radius: 10px; padding: 8px 10px;
       border-left: 3px solid #10b981; font-size: 12px;
@@ -200,7 +187,7 @@
     .k-modal p { font-size: 12px; color: #94a3b8; margin-bottom: 14px; line-height: 1.4; }
     .k-campo { margin-bottom: 12px; }
     .k-campo label { display: block; font-size: 12px; font-weight: 700; color: #cbd5e1; margin-bottom: 5px; }
-    .k-campo input, .k-campo select {
+    .k-campo input {
       width: 100%; padding: 10px 12px; border-radius: 10px;
       background: #1e293b; border: 1px solid #475569; color: #fff;
       font-size: 14px; outline: none;
@@ -244,7 +231,6 @@
         <div class="k-estado-flotante" id="kEstadoFlotante">Iniciando cámara e inteligencia facial...</div>
 
         <div class="k-resultado-banner" id="kResultadoBanner">
-          <img id="kResFoto" class="k-res-foto" alt="Foto alumno">
           <div id="kResIniciales" class="k-res-iniciales">JL</div>
           <div id="kResTipo" class="k-res-tipo">INGRESO REGISTRADO</div>
           <div id="kResNombre" class="k-res-nombre">ESTUDIANTE</div>
@@ -273,11 +259,10 @@
     </main>
   </div>
 
-  <!-- Modal Vinculación / Configuración -->
   <div class="k-modal-fondo" id="modalConfig">
     <div class="k-modal">
       <h2><i class="fas fa-tablet-screen-button"></i> Vincular Tablet al Sistema</h2>
-      <p>Pega la URL terminada en <b>/exec</b> de tu aplicación de Google Apps Script y la clave de Administrador o Director.</p>
+      <p>Pega la URL terminada en <b>/exec</b> de tu aplicación de Google Apps Script (implementada para <b>Cualquier usuario</b>) y la clave de Administrador o Director.</p>
       <div class="k-campo">
         <label for="cfgGasUrl">URL del Sistema (Apps Script /exec)</label>
         <input type="url" id="cfgGasUrl" placeholder="https://script.google.com/macros/s/.../exec">
@@ -298,11 +283,10 @@
     </div>
   </div>
 
-  <!-- Modal Registro Manual por DNI -->
   <div class="k-modal-fondo" id="modalDni">
     <div class="k-modal">
       <h2><i class="fas fa-id-card"></i> Registro Manual por DNI</h2>
-      <p>Ingresa el número de identidad (DNI) del estudiante si no tiene fotografía indexada o hay poca luz.</p>
+      <p>Ingresa el número de identidad (DNI) del estudiante si no tiene fotografía indexada.</p>
       <div class="k-campo">
         <label for="dniManualInput">DNI del Estudiante</label>
         <input type="text" id="dniManualInput" inputmode="numeric" placeholder="Ej. 1626201000123" onkeydown="if(event.key==='Enter') enviarDniManual()">
@@ -353,8 +337,7 @@
     }
 
     function actualizarReloj() {
-      const ahora = new Date();
-      document.getElementById("kReloj").textContent = ahora.toLocaleTimeString("es-HN", { hour12: false });
+      document.getElementById("kReloj").textContent = new Date().toLocaleTimeString("es-HN", { hour12: false });
     }
     setInterval(actualizarReloj, 1000);
     actualizarReloj();
@@ -434,15 +417,52 @@
       } catch (e) {}
     }
 
+    function llamarJsonp(urlCompleta) {
+      return new Promise(function(resolve, reject) {
+        const cbNombre = "afKioscoCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+        const script = document.createElement("script");
+        const timer = setTimeout(function() {
+          limpiar();
+          reject(new Error("Sin respuesta JSONP. Verifica que Config.gs esté publicado en /exec para 'Cualquier usuario'."));
+        }, 12000);
+
+        function limpiar() {
+          clearTimeout(timer);
+          try { delete window[cbNombre]; } catch (e) { window[cbNombre] = undefined; }
+          if (script.parentNode) script.parentNode.removeChild(script);
+        }
+
+        window[cbNombre] = function(data) {
+          limpiar();
+          resolve(data);
+        };
+        script.onerror = function() {
+          limpiar();
+          reject(new Error("Bloqueo al conectar con Apps Script. Publica Nueva versión con acceso 'Cualquier usuario'."));
+        };
+        const sep = urlCompleta.indexOf("?") === -1 ? "?" : "&";
+        script.src = urlCompleta + sep + "callback=" + encodeURIComponent(cbNombre);
+        document.body.appendChild(script);
+      });
+    }
+
     async function llamarApiKiosco(paramsObj) {
       if (!gasUrl) throw new Error("Falta la URL de Google Apps Script.");
       const qs = new URLSearchParams(Object.assign({ api: "kiosco" }, paramsObj));
       const sep = gasUrl.indexOf("?") === -1 ? "?" : "&";
-      const resp = await fetch(gasUrl + sep + qs.toString(), { method: "GET" });
-      if (!resp.ok) throw new Error("Error de comunicación (" + resp.status + ")");
-      const data = await resp.json();
+      const urlFinal = gasUrl + sep + qs.toString();
+
+      let data = null;
+      try {
+        const resp = await fetch(urlFinal, { method: "GET" });
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        data = await resp.json();
+      } catch (errFetch) {
+        data = await llamarJsonp(urlFinal);
+      }
+
       if (data && data.unauthorized) {
-        abrirModalConfig("Sesión expirada. Ingresa la clave nuevamente para reconectar.");
+        abrirModalConfig("Sesión expirada. Ingresa tu clave institucional nuevamente.");
       }
       return data;
     }
@@ -477,7 +497,7 @@
           renderizarResumen(resResumen.marcas || []);
         }
       } catch (err) {
-        document.getElementById("kSubEstado").textContent = "Sin conexión al servidor: " + err.message;
+        document.getElementById("kSubEstado").textContent = "Sin conexión: " + err.message;
       }
     }
 
@@ -584,70 +604,46 @@
         const dy = pA[i][1] - pB[i][1];
         dist += Math.sqrt(dx * dx + dy * dy);
       }
-      const prom = dist / pA.length;
-      return Math.max(0, 1 - prom * 2.8);
+      return Math.max(0, 1 - (dist / pA.length) * 2.8);
     }
 
     function calcularSimilitud(vVivo, vGuardado) {
       if (!vVivo || !vGuardado) return 0;
-      let totalPeso = 0;
-      let suma = 0;
+      let totalPeso = 0, suma = 0;
 
       if (vVivo.grid && vGuardado.grid) {
-        const sGrid = Math.max(coseno(vVivo.grid, vGuardado.grid, false), coseno(vVivo.grid, vGuardado.grid, true));
-        suma += sGrid * 0.55;
+        suma += Math.max(coseno(vVivo.grid, vGuardado.grid, false), coseno(vVivo.grid, vGuardado.grid, true)) * 0.55;
         totalPeso += 0.55;
       }
       if (vVivo.patch && vGuardado.patch) {
-        const sPatch = Math.max(coseno(vVivo.patch, vGuardado.patch, false), coseno(vVivo.patch, vGuardado.patch, true));
-        suma += sPatch * 0.45;
+        suma += Math.max(coseno(vVivo.patch, vGuardado.patch, false), coseno(vVivo.patch, vGuardado.patch, true)) * 0.45;
         totalPeso += 0.45;
       }
       if (vVivo.pts && vGuardado.pts && vVivo.pts.length === vGuardado.pts.length) {
-        const sPts = Math.max(similitudPuntos(vVivo.pts, vGuardado.pts, false), similitudPuntos(vVivo.pts, vGuardado.pts, true));
-        suma += sPts * 0.40;
+        suma += Math.max(similitudPuntos(vVivo.pts, vGuardado.pts, false), similitudPuntos(vVivo.pts, vGuardado.pts, true)) * 0.40;
         totalPeso += 0.40;
       }
-
-      if (!totalPeso) return 0;
-      return Math.round((suma / totalPeso) * 100);
+      return totalPeso ? Math.round((suma / totalPeso) * 100) : 0;
     }
 
     function buscarMejorCoincidencia(descriptorVivo) {
       let mejor = null;
-      let segundoScore = 0;
       for (let i = 0; i < baseAlumnos.length; i++) {
         const score = calcularSimilitud(descriptorVivo, baseAlumnos[i].vecObj);
-        if (!mejor || score > mejor.score) {
-          segundoScore = mejor ? mejor.score : 0;
-          mejor = { alumno: baseAlumnos[i], score: score };
-        } else if (score > segundoScore) {
-          segundoScore = score;
-        }
+        if (!mejor || score > mejor.score) mejor = { alumno: baseAlumnos[i], score: score };
       }
-      if (!mejor || mejor.score < umbralMatch) return null;
-      return mejor;
+      return (mejor && mejor.score >= umbralMatch) ? mejor : null;
     }
 
-    function mostrarBannerResultado(tipo, titulo, nombre, detalle, extra, fotoUrl) {
+    function mostrarBannerResultado(tipo, titulo, nombre, detalle, extra) {
       bannerEl.className = "k-resultado-banner visible " + tipo;
       document.getElementById("kResTipo").textContent = titulo;
       document.getElementById("kResNombre").textContent = nombre;
       document.getElementById("kResDetalle").textContent = detalle || "";
       document.getElementById("kResExtra").textContent = extra || "";
-
-      const img = document.getElementById("kResFoto");
-      const ini = document.getElementById("kResIniciales");
-      if (fotoUrl) {
-        img.src = fotoUrl;
-        img.style.display = "block";
-        ini.style.display = "none";
-      } else {
-        const partes = String(nombre || "JL").trim().split(/\s+/);
-        ini.textContent = ((partes[0] || "J")[0] + (partes[1] || partes[0] || "L")[0]).toUpperCase();
-        img.style.display = "none";
-        ini.style.display = "flex";
-      }
+      const partes = String(nombre || "JL").trim().split(/\s+/);
+      document.getElementById("kResIniciales").textContent =
+        ((partes[0] || "J")[0] + (partes[1] || partes[0] || "L")[0]).toUpperCase();
     }
 
     async function procesarMarcaAlumno(dni, similitud, metodo) {
@@ -681,8 +677,7 @@
             esSal ? "SALIDA REGISTRADA" : "INGRESO REGISTRADO",
             res.nombre || "Estudiante",
             (res.curso || "") + " · " + (res.hora || ""),
-            res.telegramEnviado ? "Aviso enviado al encargado por Telegram" : ("Similitud: " + (similitud || 100) + "%"),
-            res.fotoUrl || ""
+            res.telegramEnviado ? "Aviso enviado al encargado por Telegram" : ("Similitud: " + (similitud || 100) + "%")
           );
           if (res.marcas) renderizarResumen(res.marcas);
           else sincronizarBase(false);
@@ -693,13 +688,12 @@
             "ATENCIÓN",
             (res && res.nombre) ? res.nombre : "No se pudo registrar",
             (res && res.message) ? res.message : "Verifique estado del alumno.",
-            "",
             ""
           );
         }
       } catch (err) {
         emitirSonido(false);
-        mostrarBannerResultado("error", "ERROR DE RED", "Sin respuesta del servidor", err.message, "", "");
+        mostrarBannerResultado("error", "ERROR DE RED", "Sin respuesta del servidor", err.message, "");
       }
 
       setTimeout(function() {
@@ -730,7 +724,7 @@
           marcoEl.className = "k-marco-rostro";
           estadoEl.textContent = baseAlumnos.length
             ? "Cámara lista · Ubique un rostro dentro del óvalo"
-            : "Sincronice rostros desde Asistencia Facial";
+            : "0 rostros activos · Indexe fotos en Asistencia Facial";
           return;
         }
         if (dets.length > 1) {
@@ -739,13 +733,18 @@
           estadoEl.textContent = "Pase de uno en uno frente a la cámara";
           return;
         }
+        if (!baseAlumnos.length) {
+          marcoEl.className = "k-marco-rostro detectando";
+          estadoEl.textContent = "Sin conexión o sin rostros indexados en Drive";
+          return;
+        }
 
         const desc = extraerDescriptorEnVivo(dets[0]);
         const match = buscarMejorCoincidencia(desc);
         if (!match) {
           candidatosEstables = { dni: "", cuenta: 0 };
           marcoEl.className = "k-marco-rostro detectando";
-          estadoEl.textContent = "Analizando rostro...";
+          estadoEl.textContent = "Rostro detectado · No coincide o falta indexar";
           return;
         }
 
