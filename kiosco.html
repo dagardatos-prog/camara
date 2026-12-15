@@ -1,342 +1,1045 @@
-<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js" crossorigin="anonymous"></script>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Kiosco Biométrico · C.E.M.G. Juan Lindo</title>
+  <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js" crossorigin="anonymous"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #020617; color: #f8fafc;
+      user-select: none; -webkit-user-select: none;
+    }
+    .app { position: relative; width: 100%; height: 100dvh; overflow: hidden; background: #020617; }
+    video#videoCam {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; background: #020617; transform: scaleX(-1);
+    }
+    video#videoCam.sin-espejo { transform: none; }
 
-<div class="space-y-4 text-slate-100">
-  <div id="afToast" class="hidden rounded-xl border px-4 py-2.5 text-xs font-bold"></div>
-
-  <!-- Tarjetas resumen -->
-  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-    <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
-      <div id="afStatIndexados" class="text-2xl font-black text-emerald-400">0</div>
-      <div class="text-xs text-slate-400 font-semibold mt-1">Rostros Indexados (128-D)</div>
-    </div>
-    <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
-      <div id="afStatPendientes" class="text-2xl font-black text-amber-400">0</div>
-      <div class="text-xs text-slate-400 font-semibold mt-1">Fotos por Indexar</div>
-    </div>
-    <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
-      <div id="afStatIngresos" class="text-2xl font-black text-sky-400">0</div>
-      <div class="text-xs text-slate-400 font-semibold mt-1">Ingresos Hoy</div>
-    </div>
-    <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
-      <div id="afStatSalidas" class="text-2xl font-black text-indigo-400">0</div>
-      <div class="text-xs text-slate-400 font-semibold mt-1">Salidas Hoy</div>
-    </div>
-  </div>
-
-  <!-- Acciones principales -->
-  <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-    <div>
-      <h3 class="text-sm sm:text-base font-extrabold text-white">Control Biométrico Facial y Carnet QR</h3>
-      <p id="afSubResumen" class="text-xs text-slate-400">Sincronizando base de alumnos...</p>
-    </div>
-    <div class="flex flex-wrap gap-2">
-      <a id="afLinkAbrirKiosco" href="https://dagardatos-prog.github.io/camara/kiosco.html" target="_blank" rel="noopener"
-         class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow">
-        📷 Abrir Kiosco Fullscreen
-      </a>
-      <button type="button" id="afBtnIndexar" onclick="af_indexarPendientesPanel()"
-              class="bg-amber-600 hover:bg-amber-500 text-white px-4 py-2 rounded-xl text-xs font-bold cursor-pointer">
-        🧠 Indexar Fotos Pendientes
-      </button>
-      <button type="button" onclick="af_cargarTodo()"
-              class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer">
-        🔄 Actualizar
-      </button>
-    </div>
-  </div>
-
-  <!-- Configuración de horarios y reglas -->
-  <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-3">
-    <div class="flex items-center justify-between">
-      <h4 class="text-xs sm:text-sm font-extrabold text-amber-300">⚙️ Reglas de Asistencia, Tardanzas y Respaldo</h4>
-      <button type="button" onclick="af_guardarConfigPanel()"
-              class="bg-sky-600 hover:bg-sky-500 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer">
-        💾 Guardar Reglas
-      </button>
-    </div>
-
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-      <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2">
-        <div class="flex items-center justify-between font-bold text-slate-200">
-          <span>Jornada Matutina</span>
-          <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="afHabMat" checked> Tardanza</label>
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <div><label class="text-[11px] text-slate-400">Entrada</label><input type="time" id="afHoraMat" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white"></div>
-          <div><label class="text-[11px] text-slate-400">Tolerancia (min)</label><input type="number" id="afTolMat" min="0" max="60" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white"></div>
-        </div>
-      </div>
-
-      <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2">
-        <div class="flex items-center justify-between font-bold text-slate-200">
-          <span>Jornada Vespertina</span>
-          <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="afHabVes" checked> Tardanza</label>
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <div><label class="text-[11px] text-slate-400">Entrada</label><input type="time" id="afHoraVes" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white"></div>
-          <div><label class="text-[11px] text-slate-400">Tolerancia (min)</label><input type="number" id="afTolVes" min="0" max="60" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white"></div>
-        </div>
-      </div>
-
-      <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2">
-        <div class="flex items-center justify-between font-bold text-slate-200">
-          <span>Jornada Nocturna</span>
-          <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="afHabNoc" checked> Tardanza</label>
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <div><label class="text-[11px] text-slate-400">Entrada</label><input type="time" id="afHoraNoc" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white"></div>
-          <div><label class="text-[11px] text-slate-400">Tolerancia (min)</label><input type="number" id="afTolNoc" min="0" max="60" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white"></div>
-        </div>
-      </div>
-    </div>
-
-    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
-      <div><label class="text-[11px] text-slate-400">Anti-rebote (min)</label><input type="number" id="afAntiRebote" min="1" max="30" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white"></div>
-      <div><label class="text-[11px] text-slate-400">Estancia mín. salida (min)</label><input type="number" id="afEstanciaMin" min="5" max="300" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white"></div>
-      <div><label class="text-[11px] text-slate-400">Umbral facial</label><input type="number" id="afUmbral" step="0.01" min="0.44" max="0.66" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white"></div>
-      <div><label class="text-[11px] text-slate-400">Hora autocopia Drive</label><input type="time" id="afHoraAutocopia" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white"></div>
-      <div class="flex flex-col justify-center gap-1 pt-2">
-        <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="afNotifTg" checked> Avisar Telegram</label>
-        <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="afAutocopiaDrive" checked> Autocopia Drive</label>
-      </div>
-    </div>
-  </div>
-
-  <!-- Bitácora diaria -->
-  <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-3">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <h4 class="text-xs sm:text-sm font-extrabold text-sky-300">📋 Bitácora Biométrica del Día</h4>
-      <div class="flex flex-wrap items-center gap-2">
-        <input type="date" id="afFechaBitacora" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white">
-        <button type="button" onclick="af_cargarBitacora()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer">Ver Fecha</button>
-        <button type="button" onclick="af_respaldarDriveAhora()" class="bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer">☁️ Respaldar Drive</button>
-      </div>
-    </div>
-    <div class="overflow-x-auto max-h-72">
-      <table class="w-full text-left text-xs border-collapse">
-        <thead class="bg-slate-950 text-slate-400 sticky top-0">
-          <tr>
-            <th class="p-2">Hora</th><th class="p-2">DNI</th><th class="p-2">Alumno</th>
-            <th class="p-2">Curso</th><th class="p-2">Jornada</th><th class="p-2">Movimiento</th><th class="p-2">Método</th>
-          </tr>
-        </thead>
-        <tbody id="afTablaBitacora" class="divide-y divide-slate-800 text-slate-200">
-          <tr><td colspan="7" class="p-4 text-center text-slate-500">Cargando bitácora...</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-</div>
-
-<script>
-  (function () {
-    const AF_MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model";
-    let afBaseAlumnos = [];
-    let afModelosListos = false;
-
-    function afToast_(msg, tipo) {
-      const el = document.getElementById("afToast");
-      if (!el) return;
-      el.textContent = msg;
-      el.className = "rounded-xl border px-4 py-2.5 text-xs font-bold " + (
-        tipo === "err" ? "bg-rose-950/90 border-rose-500 text-rose-200" :
-        tipo === "warn" ? "bg-amber-950/90 border-amber-500 text-amber-200" :
-        "bg-emerald-950/90 border-emerald-500 text-emerald-200"
-      );
-      el.classList.remove("hidden");
-      clearTimeout(el._t);
-      el._t = setTimeout(function () { el.classList.add("hidden"); }, 4500);
+    .capa-guia {
+      position: absolute; inset: 0; pointer-events: none;
+      display: flex; align-items: center; justify-content: center; z-index: 5;
+    }
+    .ovalo-guia {
+      width: min(68vw, 44dvh, 330px);
+      height: min(90vw, 59dvh, 440px);
+      border-radius: 50%;
+      border: 4px dashed #facc15;
+      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.24), 0 0 28px rgba(250, 204, 21, 0.25);
+      transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+    }
+    .ovalo-guia.ok {
+      border: 4px dashed #10b981;
+      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.24), 0 0 36px rgba(16, 185, 129, 0.55);
+      transform: scale(1.02);
+    }
+    .ovalo-guia.err {
+      border: 4px dashed #ef4444;
+      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.24), 0 0 36px rgba(239, 68, 68, 0.55);
+    }
+    .ovalo-guia.qr {
+      border: 4px solid #38bdf8;
+      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.24), 0 0 36px rgba(56, 189, 248, 0.65);
     }
 
-    function af_pintarConfig(c) {
-      if (!c) return;
-      document.getElementById("afHoraMat").value = c.horaEntradaMat || "07:00";
-      document.getElementById("afTolMat").value = c.tolMat ?? 10;
-      document.getElementById("afHabMat").checked = c.habilitarTardeMat !== false;
-      document.getElementById("afHoraVes").value = c.horaEntradaVes || "13:00";
-      document.getElementById("afTolVes").value = c.tolVes ?? 10;
-      document.getElementById("afHabVes").checked = c.habilitarTardeVes !== false;
-      document.getElementById("afHoraNoc").value = c.horaEntradaNoc || "18:00";
-      document.getElementById("afTolNoc").value = c.tolNoc ?? 10;
-      document.getElementById("afHabNoc").checked = c.habilitarTardeNoc !== false;
-      document.getElementById("afAntiRebote").value = c.minutosAntiRebote ?? 2;
-      document.getElementById("afEstanciaMin").value = c.minutosEstanciaMinimaSalida ?? 30;
-      document.getElementById("afUmbral").value = c.umbralDistancia ?? 0.58;
-      document.getElementById("afHoraAutocopia").value = c.horaAutocopia || "18:30";
-      document.getElementById("afNotifTg").checked = c.notificarTelegram !== false;
-      document.getElementById("afAutocopiaDrive").checked = c.autocopiaDrive !== false;
+    .topbar {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 20;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 10px 14px;
+      background: linear-gradient(180deg, rgba(2, 6, 23, 0.92), rgba(2, 6, 23, 0.68));
+      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+      backdrop-filter: blur(10px);
+      transition: opacity 0.3s ease, transform 0.3s ease;
     }
+    .topbar.oculto { opacity: 0; transform: translateY(-100%); pointer-events: none; }
 
-    window.af_cargarTodo = function () {
-      const fInput = document.getElementById("afFechaBitacora");
-      if (fInput && !fInput.value) {
-        const d = new Date();
-        fInput.value = d.toISOString().slice(0, 10);
+    .marca { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .marca-icono {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, #059669, #0284c7);
+      display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0;
+    }
+    .marca-titulo { font-size: 13px; font-weight: 800; color: #f8fafc; white-space: nowrap; }
+    .marca-sub { font-size: 11px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 44vw; }
+
+    .controles { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .reloj {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px; font-weight: 800; color: #34d399;
+      background: rgba(6, 78, 59, 0.45); border: 1px solid rgba(16, 185, 129, 0.35);
+      padding: 6px 10px; border-radius: 10px;
+    }
+    select, button {
+      border-radius: 10px; font-size: 12px; font-weight: 700;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(15, 23, 42, 0.9); color: #f1f5f9;
+      padding: 7px 10px; cursor: pointer;
+    }
+    button:active { transform: scale(0.97); }
+    .btn-dni { background: #d97706; border-color: #f59e0b; color: #fff; }
+    .btn-sync { background: #0369a1; border-color: #38bdf8; color: #fff; }
+    .btn-verde { background: #059669; border-color: #10b981; color: #fff; }
+
+    .panel-lateral {
+      position: fixed; top: 68px; right: 12px; z-index: 18;
+      width: min(295px, 86vw); max-height: calc(100dvh - 140px);
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 16px; padding: 12px;
+      backdrop-filter: blur(12px);
+      display: flex; flex-direction: column; gap: 10px;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+    .panel-lateral.oculto { opacity: 0; transform: translateX(115%); pointer-events: none; }
+    .resumen-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .card-stat {
+      background: rgba(30, 41, 59, 0.72); border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 12px; padding: 8px; text-align: center;
+    }
+    .card-stat .num { font-size: 18px; font-weight: 900; color: #34d399; }
+    .card-stat .lbl { font-size: 10px; color: #94a3b8; font-weight: 600; }
+    .lista-log { overflow-y: auto; display: flex; flex-direction: column; gap: 6px; max-height: 44dvh; }
+    .item-log {
+      background: rgba(30, 41, 59, 0.7); border-left: 3px solid #10b981;
+      border-radius: 8px; padding: 7px 9px; font-size: 11px;
+    }
+    .item-log.salida { border-left-color: #38bdf8; }
+    .item-log.tarde { border-left-color: #f59e0b; }
+
+    .estado-wrap {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      z-index: 19; width: min(92vw, 560px); display: flex; justify-content: center;
+      pointer-events: none;
+    }
+    .estado-pill {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      color: #f8fafc; font-size: 13px; font-weight: 800;
+      padding: 10px 18px; border-radius: 999px;
+      backdrop-filter: blur(10px); text-align: center;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+    }
+    .estado-pill.ok { background: rgba(6, 78, 59, 0.94); border-color: #10b981; color: #ecfdf5; }
+    .estado-pill.warn { background: rgba(120, 53, 15, 0.94); border-color: #f59e0b; color: #fef3c7; }
+    .estado-pill.err { background: rgba(127, 29, 29, 0.94); border-color: #ef4444; color: #fee2e2; }
+
+    .tarjeta-resultado {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.95);
+      z-index: 25; width: min(90vw, 390px);
+      background: rgba(15, 23, 42, 0.96);
+      border: 2px solid #10b981; border-radius: 22px; padding: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78);
+      text-align: center; opacity: 0; pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    .tarjeta-resultado.visible { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    .tarjeta-resultado.tarde { border-color: #f59e0b; }
+    .tarjeta-resultado.salida { border-color: #38bdf8; }
+    .tarjeta-resultado.err { border-color: #ef4444; }
+    .res-badge {
+      display: inline-block; padding: 4px 12px; border-radius: 999px;
+      font-size: 11px; font-weight: 900; margin-bottom: 8px;
+      background: rgba(16, 185, 129, 0.2); color: #6ee7b7;
+    }
+    .tarjeta-resultado.tarde .res-badge { background: rgba(245, 158, 11, 0.2); color: #fde68a; }
+    .tarjeta-resultado.salida .res-badge { background: rgba(56, 189, 248, 0.2); color: #bae6fd; }
+    .tarjeta-resultado.err .res-badge { background: rgba(239, 68, 68, 0.2); color: #fecaca; }
+    .res-nombre { font-size: 20px; font-weight: 900; color: #fff; line-height: 1.2; }
+    .res-detalle { font-size: 12px; color: #cbd5e1; margin-top: 6px; }
+    .res-hora { font-size: 14px; font-weight: 800; color: #facc15; margin-top: 8px; }
+
+    .modal-bg {
+      position: fixed; inset: 0; z-index: 40;
+      background: rgba(2, 6, 23, 0.8); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-bg.abierto { display: flex; }
+    .modal-card {
+      width: min(500px, 96vw); max-height: 92dvh; overflow-y: auto;
+      background: #0f172a; border: 1px solid #334155; border-radius: 20px;
+      padding: 18px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
+    }
+    .modal-titulo { font-size: 16px; font-weight: 900; color: #facc15; margin-bottom: 12px; }
+    .campo { margin-bottom: 10px; }
+    .campo label { display: block; font-size: 11px; color: #94a3b8; font-weight: 700; margin-bottom: 4px; }
+    .campo input {
+      width: 100%; background: #020617; border: 1px solid #334155; color: #f8fafc;
+      border-radius: 10px; padding: 9px 11px; font-size: 13px;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .diag-box {
+      background: #020617; border: 1px solid #1e293b; border-radius: 12px;
+      padding: 10px; font-family: ui-monospace, monospace; font-size: 11px;
+      color: #cbd5e1; white-space: pre-wrap; word-break: break-word; line-height: 1.45;
+      max-height: 38dvh; overflow-y: auto;
+    }
+    .fila-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="app" id="appRoot">
+    <video id="videoCam" autoplay playsinline muted></video>
+
+    <div class="capa-guia">
+      <div class="ovalo-guia" id="ovaloGuia"></div>
+    </div>
+
+    <header class="topbar" id="topbar">
+      <div class="marca">
+        <div class="marca-icono">🎓</div>
+        <div>
+          <div class="marca-titulo">Kiosco Biométrico · C.E.M.G. Juan Lindo</div>
+          <div class="marca-sub" id="subEstado">Iniciando cámara...</div>
+        </div>
+      </div>
+      <div class="controles">
+        <div class="reloj" id="relojServidor">--:--:--</div>
+        <select id="selModo">
+          <option value="AUTO">Automático (Ingreso / Salida)</option>
+          <option value="INGRESO">Solo Ingreso</option>
+          <option value="SALIDA">Solo Salida</option>
+        </select>
+        <button type="button" id="btnLente">📷 Lente</button>
+        <button type="button" id="btnDni" class="btn-dni">🪪 DNI</button>
+        <button type="button" id="btnPantalla">⛶ Pantalla</button>
+        <button type="button" id="btnSync" class="btn-sync">🔄 Sync</button>
+        <button type="button" id="btnConfig">⚙️</button>
+      </div>
+    </header>
+
+    <aside class="panel-lateral" id="panelLateral">
+      <div class="resumen-grid">
+        <div class="card-stat">
+          <div class="num" id="statVectores">0</div>
+          <div class="lbl">Rostros IA Listos</div>
+        </div>
+        <div class="card-stat">
+          <div class="num" id="statMarcas" style="color:#38bdf8;">0</div>
+          <div class="lbl">Marcas Hoy</div>
+        </div>
+      </div>
+      <div style="font-size:10px;font-weight:800;color:#94a3b8;letter-spacing:0.6px;">ÚLTIMOS REGISTROS HOY</div>
+      <div class="lista-log" id="listaLog">
+        <div style="font-size:11px;color:#64748b;text-align:center;padding:12px 0;">Esperando registros...</div>
+      </div>
+    </aside>
+
+    <div class="estado-wrap">
+      <div class="estado-pill" id="estadoPill">Iniciando cámara y lector QR...</div>
+    </div>
+
+    <div class="tarjeta-resultado" id="tarjetaResultado">
+      <div class="res-badge" id="resBadge">INGRESO</div>
+      <div class="res-nombre" id="resNombre">-</div>
+      <div class="res-detalle" id="resDetalle">-</div>
+      <div class="res-hora" id="resHora">--:--</div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="modalDni">
+    <div class="modal-card" style="max-width:390px;">
+      <div class="modal-titulo">🪪 Registro Manual por DNI</div>
+      <div class="campo">
+        <label>Número de Identidad (13 dígitos)</label>
+        <input type="text" id="inputDniManual" inputmode="numeric" maxlength="15" placeholder="Ej: 1626200900123" />
+      </div>
+      <div class="fila-btns" style="justify-content:flex-end;">
+        <button type="button" id="btnCancelarDni">Cancelar</button>
+        <button type="button" id="btnEnviarDni" class="btn-verde">✅ Registrar Marca</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="modalConfig">
+    <div class="modal-card">
+      <div class="modal-titulo">⚙️ Configuración · Kiosco v6.0</div>
+      <div class="campo">
+        <label>URL del Web App (Google Apps Script /exec)</label>
+        <input type="url" id="cfgGasUrl" placeholder="https://script.google.com/macros/s/.../exec" />
+      </div>
+      <div class="grid-2">
+        <div class="campo">
+          <label>Año Lectivo</label>
+          <input type="number" id="cfgAnio" min="2024" max="2035" />
+        </div>
+        <div class="campo">
+          <label>Umbral Facial (0.44–0.66)</label>
+          <input type="number" id="cfgUmbral" step="0.01" min="0.44" max="0.66" />
+        </div>
+      </div>
+      <div class="fila-btns">
+        <button type="button" id="btnGuardarCfg" class="btn-verde">💾 Guardar</button>
+        <button type="button" id="btnRecargarBase" class="btn-sync">🔄 Recargar Vectores</button>
+        <button type="button" id="btnCerrarCfg" style="margin-left:auto;">Cerrar</button>
+      </div>
+      <div style="margin-top:12px;margin-bottom:5px;font-size:11px;font-weight:800;color:#94a3b8;">Estado de Cámara y Lectores</div>
+      <div class="diag-box" id="diagBox">Iniciando...</div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const VERSION = "v6.0 (Solo Lector Cámara + QR + 128D)";
+      const MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model";
+      const params = new URLSearchParams(window.location.search);
+
+      function limpiarUmbral(val) {
+        const n = parseFloat(val);
+        if (!Number.isFinite(n) || n < 0.44 || n > 0.66) return 0.58;
+        return Number(n.toFixed(2));
       }
 
-      google.script.run
-        .withSuccessHandler(function (res) {
-          if (!res || (!res.ok && res.status !== "success")) {
-            afToast_((res && res.message) || "No se pudo cargar la base biométrica.", "err");
-            return;
-          }
-          afBaseAlumnos = res.alumnos || res.registros || [];
-          const indexados = afBaseAlumnos.filter(function (a) { return a.tieneVector128; }).length;
-          const pendientes = afBaseAlumnos.filter(function (a) { return !a.tieneVector128 && a.tieneFoto; }).length;
-
-          document.getElementById("afStatIndexados").textContent = String(indexados);
-          document.getElementById("afStatPendientes").textContent = String(pendientes);
-          document.getElementById("afStatIngresos").textContent = String(res.ingresosHoy || 0);
-          document.getElementById("afStatSalidas").textContent = String(res.salidasHoy || 0);
-          document.getElementById("afSubResumen").textContent = afBaseAlumnos.length + " alumnos activos · Año " + (res.anio || "");
-
-          if (res.kioscoUrl) {
-            document.getElementById("afLinkAbrirKiosco").href = res.kioscoUrl;
-          }
-          af_pintarConfig(res.config);
-          window.af_cargarBitacora();
-        })
-        .withFailureHandler(function (err) {
-          afToast_("Error de servidor: " + err.message, "err");
-        })
-        .af_obtenerBaseBiometrica();
-    };
-
-    window.af_guardarConfigPanel = function () {
       const cfg = {
-        horaEntradaMat: document.getElementById("afHoraMat").value,
-        tolMat: parseInt(document.getElementById("afTolMat").value, 10) || 0,
-        habilitarTardeMat: document.getElementById("afHabMat").checked,
-        horaEntradaVes: document.getElementById("afHoraVes").value,
-        tolVes: parseInt(document.getElementById("afTolVes").value, 10) || 0,
-        habilitarTardeVes: document.getElementById("afHabVes").checked,
-        horaEntradaNoc: document.getElementById("afHoraNoc").value,
-        tolNoc: parseInt(document.getElementById("afTolNoc").value, 10) || 0,
-        habilitarTardeNoc: document.getElementById("afHabNoc").checked,
-        minutosAntiRebote: parseInt(document.getElementById("afAntiRebote").value, 10) || 2,
-        minutosEstanciaMinimaSalida: parseInt(document.getElementById("afEstanciaMin").value, 10) || 30,
-        umbralDistancia: parseFloat(document.getElementById("afUmbral").value) || 0.58,
-        horaAutocopia: document.getElementById("afHoraAutocopia").value || "18:30",
-        notificarTelegram: document.getElementById("afNotifTg").checked,
-        autocopiaDrive: document.getElementById("afAutocopiaDrive").checked
+        gasUrl: (params.get("gas") || localStorage.getItem("CEMG_KIOSCO_GAS_URL") || "").trim(),
+        anio: parseInt(params.get("anio") || localStorage.getItem("CEMG_KIOSCO_ANIO") || new Date().getFullYear(), 10) || 2026,
+        umbral: limpiarUmbral(localStorage.getItem("CEMG_KIOSCO_UMBRAL") || "0.58"),
+        facingMode: localStorage.getItem("CEMG_KIOSCO_LENTE") || "user"
       };
-      google.script.run
-        .withSuccessHandler(function () { afToast_("✅ Reglas biométricas guardadas.", "ok"); })
-        .withFailureHandler(function (e) { afToast_("Error: " + e.message, "err"); })
-        .af_guardarConfigBiometrica(cfg);
-    };
+      localStorage.setItem("CEMG_KIOSCO_UMBRAL", String(cfg.umbral));
+      if (cfg.gasUrl) localStorage.setItem("CEMG_KIOSCO_GAS_URL", cfg.gasUrl);
 
-    window.af_cargarBitacora = function () {
-      const fecha = document.getElementById("afFechaBitacora").value;
-      google.script.run
-        .withSuccessHandler(function (res) {
-          const tbody = document.getElementById("afTablaBitacora");
-          const regs = (res && res.registros) || [];
-          if (!regs.length) {
-            tbody.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-slate-500">Sin registros en esta fecha.</td></tr>';
+      const dom = {
+        appRoot: document.getElementById("appRoot"),
+        video: document.getElementById("videoCam"),
+        ovalo: document.getElementById("ovaloGuia"),
+        topbar: document.getElementById("topbar"),
+        panelLateral: document.getElementById("panelLateral"),
+        subEstado: document.getElementById("subEstado"),
+        reloj: document.getElementById("relojServidor"),
+        selModo: document.getElementById("selModo"),
+        statVectores: document.getElementById("statVectores"),
+        statMarcas: document.getElementById("statMarcas"),
+        listaLog: document.getElementById("listaLog"),
+        estadoPill: document.getElementById("estadoPill"),
+        tarjetaRes: document.getElementById("tarjetaResultado"),
+        resBadge: document.getElementById("resBadge"),
+        resNombre: document.getElementById("resNombre"),
+        resDetalle: document.getElementById("resDetalle"),
+        resHora: document.getElementById("resHora"),
+        modalDni: document.getElementById("modalDni"),
+        inputDni: document.getElementById("inputDniManual"),
+        modalConfig: document.getElementById("modalConfig"),
+        cfgGasUrl: document.getElementById("cfgGasUrl"),
+        cfgAnio: document.getElementById("cfgAnio"),
+        cfgUmbral: document.getElementById("cfgUmbral"),
+        diagBox: document.getElementById("diagBox")
+      };
+
+      const state = {
+        stream: null,
+        modelosListos: false,
+        tfBackend: "-",
+        barcodeDetector: null,
+        zxingReader: null,
+        vectores: [],
+        serverOffsetMs: 0,
+        marcasHoy: 0,
+        ultimoRegistroPorDni: {},
+        registroEnCurso: false,
+        enLoopQr: false,
+        enLoopFace: false,
+        timerUi: null,
+        timerTarjeta: null,
+        diag: {
+          camara: "-",
+          ultimaDeteccion: "-",
+          ultimoQrCrudo: "-",
+          ultimoErrorApi: "ninguno"
+        }
+      };
+
+      const cFull = document.createElement("canvas");
+      const xFull = cFull.getContext("2d", { willReadFrequently: true });
+      const cCrop = document.createElement("canvas");
+      const xCrop = cCrop.getContext("2d", { willReadFrequently: true });
+      const cFlip = document.createElement("canvas");
+      const xFlip = cFlip.getContext("2d", { willReadFrequently: true });
+      const cFace = document.createElement("canvas");
+      const xFace = cFace.getContext("2d", { willReadFrequently: true });
+
+      function setEstado(texto, tipo, sub) {
+        dom.estadoPill.textContent = texto;
+        dom.estadoPill.className = "estado-pill" + (tipo ? " " + tipo : "");
+        if (sub !== undefined) dom.subEstado.textContent = sub;
+      }
+
+      function esRespuestaOk(res) {
+        return !!(res && (res.status === "success" || res.ok === true));
+      }
+
+      function actualizarDiagnostico() {
+        const qrMotores = [
+          state.barcodeDetector ? "BarcodeDetector" : null,
+          typeof window.jsQR === "function" ? "jsQR" : null,
+          state.zxingReader ? "ZXing" : null
+        ].filter(Boolean).join(" + ") || "ninguno";
+
+        dom.diagBox.textContent = [
+          "Versión: " + VERSION,
+          "GAS URL: " + (cfg.gasUrl || "NO CONFIGURADA"),
+          "Cámara: " + state.diag.camara,
+          "Motor Facial (" + state.tfBackend + "): " + (state.modelosListos ? "listo" : "cargando"),
+          "Motor QR: " + qrMotores,
+          "Vectores 128-D cargados: " + state.vectores.length,
+          "Última detección rostro: " + state.diag.ultimaDeteccion,
+          "Último QR crudo: " + state.diag.ultimoQrCrudo,
+          "Último error API: " + state.diag.ultimoErrorApi
+        ].join("\n");
+      }
+
+      function mostrarControlesTemporalmente() {
+        dom.topbar.classList.remove("oculto");
+        dom.panelLateral.classList.remove("oculto");
+        clearTimeout(state.timerUi);
+        state.timerUi = setTimeout(function () {
+          if (!dom.modalConfig.classList.contains("abierto") && !dom.modalDni.classList.contains("abierto")) {
+            dom.topbar.classList.add("oculto");
+            dom.panelLateral.classList.add("oculto");
+          }
+        }, 10000);
+      }
+
+      dom.appRoot.addEventListener("pointerdown", mostrarControlesTemporalmente);
+
+      function actualizarReloj() {
+        const ahora = new Date(Date.now() + state.serverOffsetMs);
+        try {
+          dom.reloj.textContent = ahora.toLocaleTimeString("es-HN", {
+            timeZone: "America/Tegucigalpa",
+            hour12: false,
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit"
+          });
+        } catch (e) {
+          dom.reloj.textContent = ahora.toTimeString().slice(0, 8);
+        }
+      }
+      setInterval(actualizarReloj, 1000);
+      actualizarReloj();
+
+      function primerNombreTitleCase(nombreCompleto) {
+        const limpio = String(nombreCompleto || "").trim().replace(/\s+/g, " ");
+        if (!limpio) return "";
+        const parte = limpio.split(" ")[0].toLowerCase();
+        return parte.charAt(0).toUpperCase() + parte.slice(1);
+      }
+
+      function hablar(texto) {
+        try {
+          if (!("speechSynthesis" in window)) return;
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(texto);
+          u.lang = "es-MX";
+          u.rate = 1.03;
+          window.speechSynthesis.speak(u);
+        } catch (e) {}
+      }
+
+      function sonidoBeep(tipo) {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = tipo === "err" ? 260 : (tipo === "salida" ? 660 : 880);
+          gain.gain.setValueAtTime(0.08, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.17);
+        } catch (e) {}
+      }
+
+      function llamarJsonp(url) {
+        return new Promise(function (resolve, reject) {
+          const cbName = "__kioscoCb_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
+          const script = document.createElement("script");
+          const sep = url.indexOf("?") === -1 ? "?" : "&";
+          let terminado = false;
+
+          const timer = setTimeout(function () {
+            if (terminado) return;
+            terminado = true;
+            limpiar();
+            reject(new Error("Tiempo de espera agotado conectando con GAS"));
+          }, 20000);
+
+          function limpiar() {
+            clearTimeout(timer);
+            try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+            if (script.parentNode) script.parentNode.removeChild(script);
+          }
+
+          window[cbName] = function (data) {
+            if (terminado) return;
+            terminado = true;
+            limpiar();
+            resolve(data);
+          };
+
+          script.onerror = function () {
+            if (terminado) return;
+            terminado = true;
+            limpiar();
+            reject(new Error("Error de red al conectar con GAS"));
+          };
+
+          script.src = url + sep + "callback=" + encodeURIComponent(cbName);
+          document.head.appendChild(script);
+        });
+      }
+
+      async function llamarApiGas(op, extraParams) {
+        if (!cfg.gasUrl) throw new Error("Falta URL del Web App (/exec) en ⚙️");
+        const qs = new URLSearchParams(Object.assign({ api: "kiosco", op: op, anio: String(cfg.anio) }, extraParams || {}));
+        const url = cfg.gasUrl + (cfg.gasUrl.indexOf("?") === -1 ? "?" : "&") + qs.toString();
+        return await llamarJsonp(url);
+      }
+
+      function parsearVector128D(raw) {
+        if (!raw) return null;
+        try {
+          let obj = raw;
+          if (typeof raw === "string") {
+            const s = raw.trim();
+            if (!s) return null;
+            obj = (s.charAt(0) === "{" || s.charAt(0) === "[") ? JSON.parse(s) : s.split(",").map(Number);
+          }
+          const arr = Array.isArray(obj) ? obj : (obj && (obj.d || obj.desc || obj.descriptor || obj.vector));
+          if (arr && arr.length === 128 && arr.every(function (n) { return typeof n === "number" && Number.isFinite(n); })) {
+            return new Float32Array(arr);
+          }
+        } catch (e) {}
+        return null;
+      }
+
+      async function cargarVectoresDesdeGas() {
+        try {
+          setEstado("Sincronizando vectores IA con GAS...", "", "Cargando...");
+          const res = await llamarApiGas("base");
+          if (!esRespuestaOk(res)) {
+            throw new Error((res && (res.message || res.error)) || "Error en op=base");
+          }
+
+          if (res.serverTimeMs) state.serverOffsetMs = Number(res.serverTimeMs) - Date.now();
+          if (res.config && res.config.umbralDistancia) {
+            cfg.umbral = limpiarUmbral(res.config.umbralDistancia);
+            localStorage.setItem("CEMG_KIOSCO_UMBRAL", String(cfg.umbral));
+          }
+
+          const lista = res.alumnos || res.registros || [];
+          state.vectores = [];
+          for (let i = 0; i < lista.length; i++) {
+            const a = lista[i] || {};
+            const dni = String(a.dni || "").replace(/[^0-9]/g, "");
+            if (!dni) continue;
+            const desc = parsearVector128D(a.vectorFacial || a.vector || "");
+            if (desc) {
+              state.vectores.push({ dni: dni, nombre: a.nombre || "ESTUDIANTE", descriptor: desc });
+            }
+          }
+
+          dom.statVectores.textContent = String(state.vectores.length);
+          if (typeof res.marcasHoy === "number") {
+            state.marcasHoy = res.marcasHoy;
+            dom.statMarcas.textContent = String(state.marcasHoy);
+          }
+
+          setEstado(
+            "Listo · Acerque su rostro o muestre su Carnet QR",
+            "",
+            state.vectores.length + " rostros 128-D · QR activo"
+          );
+          actualizarDiagnostico();
+        } catch (err) {
+          state.diag.ultimoErrorApi = "base: " + err.message;
+          setEstado("⚠️ " + err.message, "err", "Sin conexión con GAS");
+          actualizarDiagnostico();
+        }
+      }
+
+      async function inicializarMotores() {
+        try {
+          if ("BarcodeDetector" in window) {
+            const fmts = typeof window.BarcodeDetector.getSupportedFormats === "function"
+              ? await window.BarcodeDetector.getSupportedFormats()
+              : ["qr_code"];
+            if (fmts.indexOf("qr_code") !== -1) {
+              state.barcodeDetector = new window.BarcodeDetector({ formats: ["qr_code"] });
+            }
+          }
+        } catch (e) {}
+
+        try {
+          if (window.ZXing && window.ZXing.BrowserQRCodeReader) {
+            state.zxingReader = new window.ZXing.BrowserQRCodeReader();
+          }
+        } catch (e) {}
+
+        actualizarDiagnostico();
+
+        try {
+          if (window.faceapi && faceapi.tf) {
+            try {
+              await Promise.race([
+                faceapi.tf.setBackend("webgl"),
+                new Promise(function (_, rej) { setTimeout(function () { rej(new Error("timeout webgl")); }, 2600); })
+              ]);
+            } catch (e) {
+              await faceapi.tf.setBackend("cpu");
+            }
+            await faceapi.tf.ready();
+            state.tfBackend = faceapi.tf.getBackend() || "cpu";
+          }
+
+          await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+          await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
+          await faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL);
+          state.modelosListos = true;
+          actualizarDiagnostico();
+        } catch (err) {
+          state.tfBackend = "error";
+          state.diag.ultimaDeteccion = "Error IA facial: " + err.message;
+          actualizarDiagnostico();
+        }
+      }
+
+      async function encenderCamara() {
+        try {
+          if (state.stream) {
+            state.stream.getTracks().forEach(function (t) { t.stop(); });
+          }
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: cfg.facingMode,
+              width: { ideal: 1920, min: 640 },
+              height: { ideal: 1080, min: 480 }
+            },
+            audio: false
+          });
+          state.stream = stream;
+          dom.video.srcObject = stream;
+          dom.video.classList.toggle("sin-espejo", cfg.facingMode !== "user");
+          await dom.video.play();
+
+          const track = stream.getVideoTracks()[0];
+          if (track) {
+            try {
+              const caps = typeof track.getCapabilities === "function" ? track.getCapabilities() : {};
+              if (caps && Array.isArray(caps.focusMode) && caps.focusMode.indexOf("continuous") !== -1) {
+                await track.applyConstraints({ advanced: [{ focusMode: "continuous" }] });
+              }
+            } catch (e) {}
+            const sets = track.getSettings ? track.getSettings() : {};
+            state.diag.camara = (dom.video.videoWidth || sets.width || "?") + "x" + (dom.video.videoHeight || sets.height || "?") + " (" + (sets.facingMode || cfg.facingMode) + ")";
+          }
+          actualizarDiagnostico();
+        } catch (err) {
+          state.diag.camara = "ERROR: " + err.message;
+          setEstado("❌ Permita el acceso a la cámara para iniciar", "err");
+          actualizarDiagnostico();
+        }
+      }
+
+      function estirarContraste(imgData) {
+        const d = imgData.data;
+        let min = 255, max = 0;
+        for (let i = 0; i < d.length; i += 16) {
+          const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          if (lum < min) min = lum;
+          if (lum > max) max = lum;
+        }
+        const factor = 255 / Math.max(25, max - min);
+        for (let i = 0; i < d.length; i += 4) {
+          const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          const v = Math.max(0, Math.min(255, (lum - min) * factor));
+          d[i] = v; d[i + 1] = v; d[i + 2] = v;
+        }
+        return imgData;
+      }
+
+      function normalizarBrilloCanvas(ctx, w, h) {
+        const img = ctx.getImageData(0, 0, w, h);
+        const d = img.data;
+        let suma = 0, n = 0;
+        for (let i = 0; i < d.length; i += 32) {
+          suma += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          n++;
+        }
+        const media = n ? suma / n : 120;
+        if (media < 75) {
+          const gain = Math.min(2.6, 118 / Math.max(18, media));
+          for (let i = 0; i < d.length; i += 4) {
+            d[i] = Math.min(255, d[i] * gain + 10);
+            d[i + 1] = Math.min(255, d[i + 1] * gain + 10);
+            d[i + 2] = Math.min(255, d[i + 2] * gain + 10);
+          }
+          ctx.putImageData(img, 0, 0);
+        }
+      }
+
+      function extraerDniDeQR(textoCrudo) {
+        const txt = String(textoCrudo || "").trim();
+        if (!txt) return "";
+        try {
+          if (txt.indexOf("http") === 0) {
+            const u = new URL(txt);
+            const qDni = (u.searchParams.get("dni") || "").replace(/[^0-9]/g, "");
+            if (qDni.length >= 9) return qDni;
+          }
+        } catch (e) {}
+        const matchParam = txt.match(/dni=([0-9\-]{9,18})/i);
+        if (matchParam) return matchParam[1].replace(/[^0-9]/g, "");
+        const match13 = txt.match(/\d{13}/);
+        if (match13) return match13[0];
+        const soloNum = txt.replace(/[^0-9]/g, "");
+        return soloNum.length >= 9 && soloNum.length <= 15 ? soloNum : "";
+      }
+
+      async function escanearQrTick() {
+        if (state.enLoopQr || state.registroEnCurso || dom.video.readyState < 2) return;
+        const vw = dom.video.videoWidth;
+        const vh = dom.video.videoHeight;
+        if (!vw || !vh) return;
+
+        state.enLoopQr = true;
+        let qrTexto = "";
+        let motorUsado = "";
+
+        try {
+          if (state.barcodeDetector) {
+            try {
+              const codigos = await state.barcodeDetector.detect(dom.video);
+              if (codigos && codigos.length && codigos[0].rawValue) {
+                qrTexto = String(codigos[0].rawValue);
+                motorUsado = "BarcodeDetector";
+              }
+            } catch (e) {}
+          }
+
+          if (!qrTexto && typeof window.jsQR === "function") {
+            const scale = Math.min(1, 720 / vw);
+            const fw = Math.round(vw * scale);
+            const fh = Math.round(vh * scale);
+            cFull.width = fw;
+            cFull.height = fh;
+            xFull.drawImage(dom.video, 0, 0, fw, fh);
+            const imgFull = xFull.getImageData(0, 0, fw, fh);
+            const resFull = window.jsQR(imgFull.data, fw, fh, { inversionAttempts: "attemptBoth" });
+            if (resFull && resFull.data) {
+              qrTexto = resFull.data;
+              motorUsado = "jsQR-Full";
+            }
+          }
+
+          if (!qrTexto) {
+            const side = Math.min(vw, vh, 760);
+            const sx = Math.max(0, Math.round((vw - side) / 2));
+            const sy = Math.max(0, Math.round((vh - side) / 2));
+            cCrop.width = side;
+            cCrop.height = side;
+            xCrop.drawImage(dom.video, sx, sy, side, side, 0, 0, side, side);
+
+            const imgCrop = xCrop.getImageData(0, 0, side, side);
+            if (typeof window.jsQR === "function") {
+              const resCrop = window.jsQR(imgCrop.data, side, side, { inversionAttempts: "attemptBoth" });
+              if (resCrop && resCrop.data) {
+                qrTexto = resCrop.data;
+                motorUsado = "jsQR-1:1";
+              }
+            }
+
+            if (!qrTexto && state.zxingReader) {
+              try {
+                const zRes = state.zxingReader.decodeFromCanvas(cCrop);
+                if (zRes && typeof zRes.getText === "function") {
+                  qrTexto = zRes.getText();
+                  motorUsado = "ZXing";
+                }
+              } catch (e) {}
+            }
+
+            if (!qrTexto && typeof window.jsQR === "function") {
+              const estirado = estirarContraste(imgCrop);
+              const resContraste = window.jsQR(estirado.data, side, side, { inversionAttempts: "attemptBoth" });
+              if (resContraste && resContraste.data) {
+                qrTexto = resContraste.data;
+                motorUsado = "jsQR-Contraste";
+              }
+            }
+
+            if (!qrTexto && typeof window.jsQR === "function") {
+              cFlip.width = side;
+              cFlip.height = side;
+              xFlip.save();
+              xFlip.translate(side, 0);
+              xFlip.scale(-1, 1);
+              xFlip.drawImage(dom.video, sx, sy, side, side, 0, 0, side, side);
+              xFlip.restore();
+              const imgFlip = xFlip.getImageData(0, 0, side, side);
+              const resFlip = window.jsQR(imgFlip.data, side, side, { inversionAttempts: "attemptBoth" });
+              if (resFlip && resFlip.data) {
+                qrTexto = resFlip.data;
+                motorUsado = "jsQR-Espejo";
+              }
+            }
+          }
+
+          if (qrTexto) {
+            state.diag.ultimoQrCrudo = "[" + motorUsado + "] " + qrTexto;
+            actualizarDiagnostico();
+            dom.ovalo.className = "ovalo-guia qr";
+
+            const dni = extraerDniDeQR(qrTexto);
+            if (dni) {
+              await registrarMarca(dni, "CARNET_QR");
+            } else {
+              sonidoBeep("err");
+              setEstado("⚠️ QR leído (" + motorUsado + ") sin DNI: " + qrTexto.slice(0, 32), "warn");
+              setTimeout(function () { dom.ovalo.className = "ovalo-guia"; }, 1200);
+            }
+          }
+        } finally {
+          state.enLoopQr = false;
+        }
+      }
+
+      async function escanearRostroTick() {
+        if (state.enLoopFace || state.registroEnCurso || !state.modelosListos || dom.video.readyState < 2) return;
+        const vw = dom.video.videoWidth;
+        const vh = dom.video.videoHeight;
+        if (!vw || !vh) return;
+
+        state.enLoopFace = true;
+        try {
+          const cw = 320;
+          const ch = Math.round((vh / vw) * cw) || 240;
+          cFace.width = cw;
+          cFace.height = ch;
+          xFace.drawImage(dom.video, 0, 0, cw, ch);
+          normalizarBrilloCanvas(xFace, cw, ch);
+
+          const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.28 });
+
+          if (state.vectores.length === 0) {
+            const detSimple = await faceapi.detectSingleFace(cFace, opts);
+            if (detSimple) {
+              state.diag.ultimaDeteccion = "Rostro visto (" + detSimple.score.toFixed(2) + ") · Indexe fotos desde el panel GAS";
+              setEstado("Rostro detectado · Use Carnet QR o indexe fotos en GAS", "warn");
+            } else {
+              state.diag.ultimaDeteccion = "Sin rostro en el óvalo";
+            }
+            actualizarDiagnostico();
             return;
           }
-          tbody.innerHTML = regs.map(function (r) {
-            const badge = r.estado === "TARDE"
-              ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">INGRESO · TARDE</span>'
-              : (r.tipo === "SALIDA"
-                ? '<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-bold">SALIDA</span>'
-                : '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">INGRESO · PUNTUAL</span>');
-            return "<tr>" +
-              "<td class='p-2 font-mono'>" + r.hora + "</td>" +
-              "<td class='p-2 font-mono'>" + r.dni + "</td>" +
-              "<td class='p-2 font-bold'>" + r.nombre + "</td>" +
-              "<td class='p-2'>" + r.curso + (r.seccion ? " (" + r.seccion + ")" : "") + "</td>" +
-              "<td class='p-2'>" + r.jornada + "</td>" +
-              "<td class='p-2'>" + badge + "</td>" +
-              "<td class='p-2 text-slate-400'>" + r.metodo + "</td>" +
-              "</tr>";
-          }).join("");
-        })
-        .af_obtenerBitacoraDia(fecha);
-    };
 
-    window.af_respaldarDriveAhora = function () {
-      const fecha = document.getElementById("afFechaBitacora").value;
-      google.script.run
-        .withSuccessHandler(function (res) {
-          if (res && (res.ok || res.status === "success")) {
-            afToast_("✅ Respaldo creado en Drive (" + res.total + " marcas).", "ok");
+          const det = await faceapi
+            .detectSingleFace(cFace, opts)
+            .withFaceLandmarks()
+            .withFaceDescriptor();
+
+          if (!det || !det.descriptor) {
+            state.diag.ultimaDeteccion = "Sin rostro en el óvalo";
+            actualizarDiagnostico();
+            return;
+          }
+
+          let mejor = null;
+          let menorDist = 999;
+          for (let i = 0; i < state.vectores.length; i++) {
+            const d = faceapi.euclideanDistance(det.descriptor, state.vectores[i].descriptor);
+            if (d < menorDist) {
+              menorDist = d;
+              mejor = state.vectores[i];
+            }
+          }
+
+          if (mejor && menorDist <= cfg.umbral) {
+            state.diag.ultimaDeteccion = "Coincidencia: " + mejor.nombre + " (dist=" + menorDist.toFixed(3) + ")";
+            actualizarDiagnostico();
+            await registrarMarca(mejor.dni, "FACIAL_128D");
           } else {
-            afToast_("Error al respaldar en Drive.", "err");
+            state.diag.ultimaDeteccion = "Rostro visto · Mejor dist=" + menorDist.toFixed(3) + " (umbral " + cfg.umbral + ")";
+            setEstado("Rostro detectado · Sin coincidencia (" + menorDist.toFixed(2) + ")", "");
+            actualizarDiagnostico();
           }
-        })
-        .af_respaldarAsistenciaDrive(fecha);
-    };
-
-    window.af_indexarPendientesPanel = async function () {
-      const pendientes = afBaseAlumnos.filter(function (a) { return !a.tieneVector128 && a.tieneFoto; });
-      if (!pendientes.length) {
-        afToast_("✅ Todos los alumnos con foto ya están indexados en 128-D.", "ok");
-        return;
-      }
-      const btn = document.getElementById("afBtnIndexar");
-      btn.disabled = true;
-      try {
-        if (!afModelosListos) {
-          afToast_("Cargando modelos IA 128-D...", "warn");
-          await faceapi.nets.tinyFaceDetector.loadFromUri(AF_MODEL_URL);
-          await faceapi.nets.ssdMobilenetv1.loadFromUri(AF_MODEL_URL);
-          await faceapi.nets.faceLandmark68Net.loadFromUri(AF_MODEL_URL);
-          await faceapi.nets.faceRecognitionNet.loadFromUri(AF_MODEL_URL);
-          afModelosListos = true;
+        } catch (err) {
+          state.diag.ultimaDeteccion = "Err facial: " + err.message;
+          actualizarDiagnostico();
+        } finally {
+          state.enLoopFace = false;
         }
-        let okCount = 0;
-        for (let i = 0; i < pendientes.length; i++) {
-          const alu = pendientes[i];
-          btn.textContent = "Indexando " + (i + 1) + "/" + pendientes.length + "...";
-          const fotoRes = await new Promise(function (resolve) {
-            google.script.run.withSuccessHandler(resolve).withFailureHandler(function () { resolve(null); })
-              .af_obtenerFotoDriveParaIndexado(alu.dni, alu.fotoUrl);
-          });
-          const dataUrl = fotoRes && (fotoRes.base64 || fotoRes.dataUrl);
-          if (!dataUrl) continue;
+      }
 
-          const img = await new Promise(function (resolve, reject) {
-            const im = new Image();
-            im.onload = function () { resolve(im); };
-            im.onerror = reject;
-            im.src = dataUrl;
+      async function registrarMarca(dni, metodo) {
+        const dniLimpio = String(dni || "").replace(/[^0-9]/g, "");
+        if (!dniLimpio) return;
+
+        const ahora = Date.now();
+        const ultimo = state.ultimoRegistroPorDni[dniLimpio] || 0;
+        if (ahora - ultimo < 12000) {
+          setEstado("Marca reciente registrada. Espere unos segundos.", "warn");
+          return;
+        }
+
+        state.registroEnCurso = true;
+        setEstado("Registrando asistencia (" + metodo + ")...", "");
+
+        try {
+          const res = await llamarApiGas("registrar", {
+            dni: dniLimpio,
+            modo: dom.selModo.value,
+            metodo: metodo
           });
 
-          let det = await faceapi.detectSingleFace(img, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.25 }))
-            .withFaceLandmarks().withFaceDescriptor();
-          if (!det) {
-            det = await faceapi.detectSingleFace(img, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.25 }))
-              .withFaceLandmarks().withFaceDescriptor();
+          if (!esRespuestaOk(res)) {
+            const msgErr = (res && (res.message || res.error)) || "No se pudo registrar";
+            sonidoBeep("err");
+            mostrarTarjetaResultado("err", "AVISO", msgErr, "DNI: " + dniLimpio, dom.reloj.textContent);
+            setEstado("⚠️ " + msgErr, "err");
+            if (msgErr.toLowerCase().indexOf("esper") !== -1 || msgErr.toLowerCase().indexOf("reciente") !== -1) {
+              state.ultimoRegistroPorDni[dniLimpio] = Date.now();
+            }
+            return;
           }
-          if (!det || !det.descriptor) continue;
 
-          const vec = JSON.stringify({
-            v: 5,
-            d: Array.from(det.descriptor).map(function (n) { return Number(n.toFixed(4)); })
-          });
+          state.ultimoRegistroPorDni[dniLimpio] = Date.now();
+          const reg = res.registro || res;
+          const nombre = reg.nombre || "Estudiante";
+          const tipo = String(reg.tipo || "INGRESO").toUpperCase();
+          const esSalida = tipo.indexOf("SALIDA") !== -1;
+          const esTarde = !!(reg.tarde || reg.tardanza || tipo.indexOf("TARDE") !== -1);
+          const hora = reg.hora || dom.reloj.textContent;
+          const detalle = [reg.curso, reg.seccion ? "Sec. " + reg.seccion : "", reg.jornada].filter(Boolean).join(" · ");
 
-          const saveRes = await new Promise(function (resolve) {
-            google.script.run.withSuccessHandler(resolve).withFailureHandler(function () { resolve(null); })
-              .af_guardarVectorFacial(alu.dni, vec);
-          });
-          if (saveRes && (saveRes.ok || saveRes.status === "success")) okCount++;
+          state.marcasHoy++;
+          dom.statMarcas.textContent = String(state.marcasHoy);
+
+          const primerNom = primerNombreTitleCase(nombre);
+          if (esSalida) {
+            sonidoBeep("salida");
+            hablar("Hasta luego " + primerNom);
+            mostrarTarjetaResultado("salida", "SALIDA REGISTRADA", nombre, detalle, hora);
+          } else if (esTarde) {
+            sonidoBeep("ok");
+            hablar("Hola " + primerNom + ", llegó tarde");
+            mostrarTarjetaResultado("tarde", "INGRESO TARDÍO", nombre, detalle, hora);
+          } else {
+            sonidoBeep("ok");
+            hablar("Hola " + primerNom);
+            mostrarTarjetaResultado("ok", "INGRESO PUNTUAL", nombre, detalle, hora);
+          }
+
+          agregarALog(nombre, tipo, hora, esSalida, esTarde);
+          setEstado("✅ " + primerNom + " · " + tipo, "ok");
+        } catch (err) {
+          sonidoBeep("err");
+          state.diag.ultimoErrorApi = "registrar: " + err.message;
+          setEstado("❌ Error al registrar: " + err.message, "err");
+          actualizarDiagnostico();
+        } finally {
+          setTimeout(function () {
+            state.registroEnCurso = false;
+            dom.ovalo.className = "ovalo-guia";
+          }, 2200);
         }
-        afToast_("✅ Indexación completada: " + okCount + " rostros 128-D guardados.", "ok");
-        window.af_cargarTodo();
-      } catch (e) {
-        afToast_("Error al indexar: " + e.message, "err");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "🧠 Indexar Fotos Pendientes";
       }
-    };
 
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", window.af_cargarTodo);
-    } else {
-      window.af_cargarTodo();
-    }
-  })();
-</script>
+      function mostrarTarjetaResultado(clase, badge, nombre, detalle, hora) {
+        dom.ovalo.className = "ovalo-guia " + (clase === "err" ? "err" : "ok");
+        dom.tarjetaRes.className = "tarjeta-resultado visible " + clase;
+        dom.resBadge.textContent = badge;
+        dom.resNombre.textContent = nombre;
+        dom.resDetalle.textContent = detalle || "C.E.M.G. Juan Lindo";
+        dom.resHora.textContent = hora;
+        clearTimeout(state.timerTarjeta);
+        state.timerTarjeta = setTimeout(function () {
+          dom.tarjetaRes.classList.remove("visible");
+          dom.ovalo.className = "ovalo-guia";
+          setEstado("Listo · Acerque su rostro o muestre su Carnet QR", "");
+        }, 3200);
+      }
+
+      function agregarALog(nombre, tipo, hora, esSalida, esTarde) {
+        if (dom.listaLog.children.length === 1 && dom.listaLog.textContent.indexOf("Esperando") !== -1) {
+          dom.listaLog.innerHTML = "";
+        }
+        const div = document.createElement("div");
+        div.className = "item-log" + (esSalida ? " salida" : (esTarde ? " tarde" : ""));
+        div.innerHTML = "<div style='font-weight:800;color:#f8fafc;'>" + nombre + "</div>" +
+          "<div style='color:#94a3b8;display:flex;justify-content:space-between;margin-top:2px;'><span>" + tipo + "</span><span>" + hora + "</span></div>";
+        dom.listaLog.insertBefore(div, dom.listaLog.firstChild);
+        while (dom.listaLog.children.length > 25) {
+          dom.listaLog.removeChild(dom.listaLog.lastChild);
+        }
+      }
+
+      document.getElementById("btnLente").onclick = function () {
+        cfg.facingMode = cfg.facingMode === "user" ? "environment" : "user";
+        localStorage.setItem("CEMG_KIOSCO_LENTE", cfg.facingMode);
+        encenderCamara();
+      };
+
+      document.getElementById("btnPantalla").onclick = function () {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(function () {});
+        } else {
+          document.exitFullscreen && document.exitFullscreen().catch(function () {});
+        }
+      };
+
+      document.getElementById("btnSync").onclick = cargarVectoresDesdeGas;
+
+      document.getElementById("btnDni").onclick = function () {
+        dom.inputDni.value = "";
+        dom.modalDni.classList.add("abierto");
+        setTimeout(function () { dom.inputDni.focus(); }, 100);
+      };
+      document.getElementById("btnCancelarDni").onclick = function () { dom.modalDni.classList.remove("abierto"); };
+      document.getElementById("btnEnviarDni").onclick = function () {
+        const dni = dom.inputDni.value.replace(/[^0-9]/g, "");
+        if (dni.length < 9) return;
+        dom.modalDni.classList.remove("abierto");
+        registrarMarca(dni, "DNI_MANUAL");
+      };
+
+      document.getElementById("btnConfig").onclick = function () {
+        dom.cfgGasUrl.value = cfg.gasUrl;
+        dom.cfgAnio.value = String(cfg.anio);
+        dom.cfgUmbral.value = String(cfg.umbral);
+        actualizarDiagnostico();
+        dom.modalConfig.classList.add("abierto");
+      };
+      document.getElementById("btnCerrarCfg").onclick = function () { dom.modalConfig.classList.remove("abierto"); };
+      document.getElementById("btnGuardarCfg").onclick = function () {
+        cfg.gasUrl = dom.cfgGasUrl.value.trim();
+        cfg.anio = parseInt(dom.cfgAnio.value, 10) || 2026;
+        cfg.umbral = limpiarUmbral(dom.cfgUmbral.value);
+        localStorage.setItem("CEMG_KIOSCO_GAS_URL", cfg.gasUrl);
+        localStorage.setItem("CEMG_KIOSCO_ANIO", String(cfg.anio));
+        localStorage.setItem("CEMG_KIOSCO_UMBRAL", String(cfg.umbral));
+        dom.cfgUmbral.value = String(cfg.umbral);
+        cargarVectoresDesdeGas();
+      };
+      document.getElementById("btnRecargarBase").onclick = cargarVectoresDesdeGas;
+
+      (async function iniciar() {
+        mostrarControlesTemporalmente();
+        await encenderCamara();
+        await Promise.all([inicializarMotores(), cargarVectoresDesdeGas()]);
+        setInterval(escanearQrTick, 180);
+        setInterval(escanearRostroTick, state.tfBackend === "webgl" ? 240 : 420);
+      })();
+    })();
+  </script>
+</body>
+</html>
