@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
   <title>Kiosco Biométrico · C.E.M.G. Juan Lindo</title>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js" crossorigin="anonymous"></script>
@@ -36,7 +38,7 @@
       transform: scaleX(-1);
     }
 
-    /* Óvalo vertical 3:4 amarillo punteado y autoajustable */
+    /* Óvalo vertical 3:4 amarillo punteado */
     .capa-guia {
       position: fixed;
       inset: 0;
@@ -320,7 +322,7 @@
 
   <div id="modalConfig" class="modal-bg" onclick="if(event.target===this)cerrarModales()">
     <div class="modal-card">
-      <h3>⚙️ Configuración y Diagnóstico · Kiosco v5.3</h3>
+      <h3>⚙️ Configuración y Diagnóstico · Kiosco v5.4</h3>
       <div>
         <label class="field-lbl">URL del Web App (Google Apps Script /exec)</label>
         <input id="inpGasUrl" type="url" class="field-inp" placeholder="https://script.google.com/macros/s/.../exec">
@@ -351,7 +353,7 @@
   </div>
 
   <script>
-    const VERSION_KIOSCO = "v5.3 (Tiny + 128D + FastQR)";
+    const VERSION_KIOSCO = "v5.4 (Tiny + 128D + QR 1:1)";
     const MODEL_URLS = [
       "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model",
       "https://unpkg.com/@vladmandic/face-api@1.7.15/model",
@@ -365,7 +367,6 @@
     let GAS_URL = (params.get("gas") || localStorage.getItem("CEMG_GAS_URL") || "").trim();
     let ANIO_ACTIVO = parseInt(params.get("anio") || localStorage.getItem("CEMG_KIOSCO_ANIO") || new Date().getFullYear(), 10);
 
-    // Sanea valores antiguos (ej. 77 de versión anterior) al rango válido 0.44..0.66
     let UMBRAL_DISTANCIA = parseFloat(localStorage.getItem("CEMG_KIOSCO_UMBRAL") || "0.58");
     if (isNaN(UMBRAL_DISTANCIA) || UMBRAL_DISTANCIA < 0.44 || UMBRAL_DISTANCIA > 0.68) {
       UMBRAL_DISTANCIA = 0.58;
@@ -774,7 +775,7 @@
       encenderCamara();
     }
 
-    /* ================= QR LIGERO Y DE ALTO CONTRASTE ================= */
+    /* ================= QR 1:1 SIN REDUCCIÓN DE PÍXELES ================= */
     function inicializarQr() {
       try {
         if ("BarcodeDetector" in window) detectorNativoQr = new BarcodeDetector({ formats: ["qr_code"] });
@@ -813,16 +814,15 @@
       return (soloDig.length >= 8 && soloDig.length <= 15) ? soloDig : "";
     }
 
-    // Estira contraste directamente en píxeles (funciona en cuartos oscuros y sin depender de CSS filter)
     function estirarContrasteImgData(imgData) {
       const d = imgData.data;
       let minL = 255, maxL = 0;
-      for (let i = 0; i < d.length; i += 16) {
+      for (let i = 0; i < d.length; i += 12) {
         const lum = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
         if (lum < minL) minL = lum;
         if (lum > maxL) maxL = lum;
       }
-      const rango = Math.max(24, maxL - minL);
+      const rango = Math.max(20, maxL - minL);
       const factor = 255 / rango;
       for (let i = 0; i < d.length; i += 4) {
         const lum = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
@@ -842,20 +842,20 @@
       if (qrListo && !procesandoMarca && videoEl.readyState >= 2 && videoEl.videoWidth > 0) {
         const vw = videoEl.videoWidth;
         const vh = videoEl.videoHeight;
-        pasoQrIdx = (pasoQrIdx + 1) % 3;
+        pasoQrIdx = (pasoQrIdx + 1) % 4;
 
         try {
           let textoQr = "";
 
           if (pasoQrIdx === 0) {
-            // Pasada 1 (rápida): centro 68% a 640px ancho + jsQR / BarcodeDetector
-            const cw = Math.round(vw * 0.68);
-            const ch = Math.round(vh * 0.68);
+            // Pasada 1: recorte central 1:1 nativo (480x420 máx) SIN bajar resolución
+            const cw = Math.min(vw, 480);
+            const ch = Math.min(vh, 420);
             const sx = Math.round((vw - cw) / 2);
             const sy = Math.round((vh - ch) / 2);
-            canvasQr.width = 560;
-            canvasQr.height = Math.round(560 * (ch / cw));
-            ctxQr.drawImage(videoEl, sx, sy, cw, ch, 0, 0, canvasQr.width, canvasQr.height);
+            canvasQr.width = cw;
+            canvasQr.height = ch;
+            ctxQr.drawImage(videoEl, sx, sy, cw, ch, 0, 0, cw, ch);
 
             if (detectorNativoQr) {
               try {
@@ -864,37 +864,66 @@
               } catch (e) {}
             }
             if (!textoQr && typeof jsQR === "function") {
-              const id1 = ctxQr.getImageData(0, 0, canvasQr.width, canvasQr.height);
-              const c1 = jsQR(id1.data, canvasQr.width, canvasQr.height, { inversionAttempts: "attemptBoth" });
+              const id1 = ctxQr.getImageData(0, 0, cw, ch);
+              const c1 = jsQR(id1.data, cw, ch, { inversionAttempts: "attemptBoth" });
               if (c1 && c1.data) textoQr = c1.data;
             }
           } else if (pasoQrIdx === 1) {
-            // Pasada 2: zoom central 46% + estiramiento de contraste en píxeles + jsQR
-            const cw = Math.round(vw * 0.46);
-            const ch = Math.round(vh * 0.46);
+            // Pasada 2: zoom 1.5x al centro (320x320 -> 480x480) + estiramiento contraste en píxeles
+            const cw = Math.min(vw, 320);
+            const ch = Math.min(vh, 320);
             const sx = Math.round((vw - cw) / 2);
             const sy = Math.round((vh - ch) / 2);
-            canvasQr.width = 440;
-            canvasQr.height = Math.round(440 * (ch / cw));
-            ctxQr.drawImage(videoEl, sx, sy, cw, ch, 0, 0, canvasQr.width, canvasQr.height);
+            canvasQr.width = 480;
+            canvasQr.height = 480;
+            ctxQr.drawImage(videoEl, sx, sy, cw, ch, 0, 0, 480, 480);
 
-            const id2 = estirarContrasteImgData(ctxQr.getImageData(0, 0, canvasQr.width, canvasQr.height));
+            const id2 = estirarContrasteImgData(ctxQr.getImageData(0, 0, 480, 480));
             ctxQr.putImageData(id2, 0, 0);
             if (typeof jsQR === "function") {
-              const c2 = jsQR(id2.data, canvasQr.width, canvasQr.height, { inversionAttempts: "attemptBoth" });
+              const c2 = jsQR(id2.data, 480, 480, { inversionAttempts: "attemptBoth" });
               if (c2 && c2.data) textoQr = c2.data;
             }
-          } else {
-            // Pasada 3: encuadre completo ligero (560px) con ZXing
-            const esc = Math.min(1, 560 / Math.max(vw, vh));
-            canvasQr.width = Math.round(vw * esc);
-            canvasQr.height = Math.round(vh * esc);
-            ctxQr.drawImage(videoEl, 0, 0, canvasQr.width, canvasQr.height);
-            if (lectorZxing) {
+            if (!textoQr && lectorZxing) {
               try {
                 const rz = lectorZxing.decodeFromCanvas(canvasQr);
                 if (rz) textoQr = (typeof rz.getText === "function") ? rz.getText() : (rz.text || "");
               } catch (e) {}
+            }
+          } else if (pasoQrIdx === 2) {
+            // Pasada 3: cuadro completo a 640px con jsQR + ZXing
+            const esc = Math.min(1, 640 / Math.max(vw, vh));
+            canvasQr.width = Math.round(vw * esc);
+            canvasQr.height = Math.round(vh * esc);
+            ctxQr.drawImage(videoEl, 0, 0, canvasQr.width, canvasQr.height);
+            if (typeof jsQR === "function") {
+              const id3 = ctxQr.getImageData(0, 0, canvasQr.width, canvasQr.height);
+              const c3 = jsQR(id3.data, canvasQr.width, canvasQr.height, { inversionAttempts: "attemptBoth" });
+              if (c3 && c3.data) textoQr = c3.data;
+            }
+            if (!textoQr && lectorZxing) {
+              try {
+                const rz2 = lectorZxing.decodeFromCanvas(canvasQr);
+                if (rz2) textoQr = (typeof rz2.getText === "function") ? rz2.getText() : (rz2.text || "");
+              } catch (e) {}
+            }
+          } else {
+            // Pasada 4: recorte central 1:1 espejado (por si el driver de cámara invierte el video)
+            const cw = Math.min(vw, 440);
+            const ch = Math.min(vh, 400);
+            const sx = Math.round((vw - cw) / 2);
+            const sy = Math.round((vh - ch) / 2);
+            canvasQr.width = cw;
+            canvasQr.height = ch;
+            ctxQr.save();
+            ctxQr.translate(cw, 0);
+            ctxQr.scale(-1, 1);
+            ctxQr.drawImage(videoEl, sx, sy, cw, ch, 0, 0, cw, ch);
+            ctxQr.restore();
+            if (typeof jsQR === "function") {
+              const id4 = ctxQr.getImageData(0, 0, cw, ch);
+              const c4 = jsQR(id4.data, cw, ch, { inversionAttempts: "attemptBoth" });
+              if (c4 && c4.data) textoQr = c4.data;
             }
           }
 
@@ -912,7 +941,7 @@
           }
         } catch (e) {}
       }
-      setTimeout(bucleQr, 160);
+      setTimeout(bucleQr, 150);
     }
 
     /* ================= MOTOR FACIAL LIGERO (TINY + 128D) ================= */
@@ -982,7 +1011,6 @@
       return { mejor, mejorDist, segundaDist };
     }
 
-    // Realza brillo solo en el canvas oculto si el ambiente está muy oscuro
     function normalizarBrilloCanvas(ctx, w, h) {
       const imgData = ctx.getImageData(0, 0, w, h);
       const d = imgData.data;
@@ -1098,11 +1126,15 @@
       setTimeout(bucleFacial, 260);
     }
 
-    /* ================= INDEXACIÓN DE FOTOS CON DIAGNÓSTICO REAL ================= */
+    /* ================= INDEXACIÓN DE FOTOS ================= */
     const canvasIdx = document.createElement("canvas");
     const ctxIdx = canvasIdx.getContext("2d");
 
-    async function extraerDescriptorDeFotoBase64(dataUrl) {
+    async function extraerDescriptorDeFotoBase64(rawBase64) {
+      const dataUrl = String(rawBase64 || "").trim().startsWith("data:")
+        ? String(rawBase64).trim()
+        : ("data:image/jpeg;base64," + String(rawBase64 || "").trim());
+
       const img = new Image();
       img.crossOrigin = "anonymous";
       await new Promise((res, rej) => {
@@ -1129,7 +1161,6 @@
         .withFaceDescriptor();
       if (det1 && det1.descriptor) return vectorToB64(det1.descriptor);
 
-      // Respaldo con ssdMobilenetv1 bajo demanda solo si Tiny no detectó
       if (!ssdCargado) {
         await faceapi.nets.ssdMobilenetv1.loadFromUri(modeloBaseUrl);
         ssdCargado = true;
