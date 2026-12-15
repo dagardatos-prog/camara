@@ -37,7 +37,7 @@
       touch-action: manipulation;
     }
 
-    /* ESCENARIO PANTALLA COMPLETA SIN RECUADROS QUE LIMITEN LA CÁMARA */
+    /* CÁMARA A PANTALLA COMPLETA */
     .cam-stage {
       position: fixed;
       inset: 0;
@@ -101,7 +101,7 @@
       box-shadow: 0 0 32px rgba(239, 68, 68, 0.6);
     }
 
-    /* BOTÓN DISCRETO SIEMPRE DISPONIBLE PARA ABRIR PANEL/DNI */
+    /* BOTÓN DISCRETO PARA PANEL Y DNI MANUAL */
     .fab-drawer {
       position: fixed;
       top: max(12px, env(safe-area-inset-top));
@@ -123,7 +123,7 @@
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
     }
 
-    /* TARJETA FLOTANTE DE RESULTADO / TOAST */
+    /* TARJETA FLOTANTE DE RESULTADO */
     .toast-status {
       position: fixed;
       left: 50%;
@@ -250,7 +250,6 @@
       gap: 6px;
     }
 
-    /* BARRA DIAGNÓSTICA SIEMPRE VISIBLE AL PIE PARA VER MOTORES Y CÁMARA */
     .diag-bar {
       position: fixed;
       left: 8px;
@@ -287,7 +286,7 @@
 
     .cam-err-box.show { display: flex; }
 
-    /* PANEL LATERAL DESLIZABLE (DRAWER) */
+    /* PANEL LATERAL DESLIZABLE */
     .drawer-backdrop {
       position: fixed;
       inset: 0;
@@ -510,20 +509,16 @@
     </div>
   </section>
 
-  <!-- BOTÓN SIEMPRE ACCESIBLE PARA PANEL / DNI -->
   <button type="button" class="fab-drawer" onclick="toggleDrawer(true)">📋 Panel / DNI</button>
 
-  <!-- TARJETA FLOTANTE DE RESULTADO -->
   <div id="toastStatus" class="toast-status">
     <div id="toastTag" class="toast-tag">ESPERANDO MARCA</div>
     <div id="toastTitle" class="toast-title">Listo para escanear</div>
     <div id="toastSub" class="toast-sub">Reconocimiento facial o Carnet QR</div>
   </div>
 
-  <!-- BARRA DIAGNÓSTICA -->
-  <div id="diagBar" class="diag-bar">v8.0 | Iniciando...</div>
+  <div id="diagBar" class="diag-bar">v8.1 | Iniciando...</div>
 
-  <!-- ERROR DE CÁMARA -->
   <div id="camErrBox" class="cam-err-box">
     <div style="font-size:16px;font-weight:800;color:#fca5a5;">No se pudo abrir la cámara</div>
     <div id="camErrTxt" style="font-size:13px;color:#cbd5e1;max-width:360px;"></div>
@@ -712,21 +707,13 @@
         bdDetector: null,
         zxingBrowserReader: null,
         wasmListo: false,
-        wasmStatus: "init",
-        zbarApi: null,
-        zbarStatus: "init"
+        wasmStatus: "init"
       };
 
-      var qrFullCanvas = document.createElement("canvas");
-      var qrFullCtx = qrFullCanvas.getContext("2d", { willReadFrequently: true });
-      var qrRoiCanvas = document.createElement("canvas");
-      var qrRoiCtx = qrRoiCanvas.getContext("2d", { willReadFrequently: true });
-      var qrFlipCanvas = document.createElement("canvas");
-      var qrFlipCtx = qrFlipCanvas.getContext("2d", { willReadFrequently: true });
-      var faceGateCanvas = document.createElement("canvas");
-      var faceGateCtx = faceGateCanvas.getContext("2d", { willReadFrequently: true });
-      var faceSsdCanvas = document.createElement("canvas");
-      var faceSsdCtx = faceSsdCanvas.getContext("2d", { willReadFrequently: true });
+      var qrWorkCanvas = document.createElement("canvas");
+      var qrWorkCtx = qrWorkCanvas.getContext("2d", { willReadFrequently: true });
+      var faceCanvas = document.createElement("canvas");
+      var faceCtx = faceCanvas.getContext("2d", { willReadFrequently: true });
 
       function $(id) { return document.getElementById(id); }
 
@@ -768,11 +755,11 @@
         if (!bar) return;
         var qErrPart = estado.qrRuntimeErr ? (" | QErr:" + estado.qrRuntimeErr) : "";
         bar.textContent =
-          "v8.0 | Cám:" + estado.camInfo +
+          "v8.1 | Cám:" + estado.camInfo +
           " | IA(" + estado.iaDetector + "/" + estado.iaBackend + "):" + (estado.iaLista ? "OK" : "cargando") +
           " | Rostros:" + estado.rostrosListos +
           " | ÚltRostro:" + estado.lastFaceInfo +
-          " | QR(" + estado.qrEngine + "|W:" + estado.wasmStatus + "|Z:" + estado.zbarStatus + "|#" + estado.qrScans + "):" + estado.lastQrVal +
+          " | QR(" + estado.qrEngine + "|W:" + estado.wasmStatus + "|#" + estado.qrScans + "):" + estado.lastQrVal +
           qErrPart +
           " | Err:" + estado.lastErr;
       }
@@ -1180,7 +1167,7 @@
         ejecutarRegistro(dni, "MANUAL");
       };
 
-      /* ====== LECTURA QR MULTI-MOTOR VERIFICADA (BD + ZXingWASM v3 + ZBar + ZXingBrowser + jsQR) ====== */
+      /* ====== LECTURA QR LIGERA SIN BLOQUEAR EL RECONOCIMIENTO FACIAL ====== */
       function extraerDniDeQr(textoRaw) {
         var t = String(textoRaw || "").trim();
         if (!t) return "";
@@ -1214,22 +1201,10 @@
 
         if (typeof window.ZXingWASM !== "undefined" && typeof window.ZXingWASM.readBarcodes === "function") {
           try {
-            if (typeof window.ZXingWASM.prepareZXingModule === "function") {
-              window.ZXingWASM.prepareZXingModule({
-                overrides: {
-                  locateFile: function (path, prefix) {
-                    if (path && path.indexOf(".wasm") !== -1) {
-                      return "https://cdn.jsdelivr.net/npm/zxing-wasm@3/dist/reader/" + path;
-                    }
-                    return (prefix || "") + path;
-                  }
-                }
-              });
-            }
             var testW = new ImageData(64, 64);
             await withTimeout(
               window.ZXingWASM.readBarcodes(testW, { formats: ["QRCode"], maxNumberOfSymbols: 1 }),
-              5000,
+              6000,
               "WASM init timeout"
             );
             estado.wasmListo = true;
@@ -1241,28 +1216,6 @@
           }
         } else {
           estado.wasmStatus = "noScript";
-        }
-
-        try {
-          var zMod = await import("https://cdn.jsdelivr.net/npm/@undecaf/zbar-wasm@0.11.0/dist/index.mjs");
-          if (zMod && typeof zMod.setModuleArgs === "function") {
-            zMod.setModuleArgs({
-              locateFile: function (file) {
-                return "https://cdn.jsdelivr.net/npm/@undecaf/zbar-wasm@0.11.0/dist/" + file;
-              }
-            });
-          }
-          if (zMod && typeof zMod.scanImageData === "function") {
-            var testZ = new ImageData(64, 64);
-            await withTimeout(zMod.scanImageData(testZ), 5000, "ZBar init timeout");
-            estado.zbarApi = zMod;
-            estado.zbarStatus = "OK";
-            motores.push("ZBAR");
-          } else {
-            estado.zbarStatus = "noFn";
-          }
-        } catch (eZ) {
-          estado.zbarStatus = "ERR:" + String(eZ && eZ.message ? eZ.message : eZ).slice(0, 26);
         }
 
         if (typeof window.ZXingBrowser !== "undefined" && window.ZXingBrowser.BrowserQRCodeReader) {
@@ -1283,11 +1236,10 @@
       async function decodificarBD(src) {
         if (!estado.bdDetector || !src) return "";
         try {
-          var hits = await withTimeout(estado.bdDetector.detect(src), 450, "BD timeout");
+          var hits = await withTimeout(estado.bdDetector.detect(src), 350, "BD timeout");
           if (hits && hits.length > 0 && hits[0].rawValue) return String(hits[0].rawValue);
           return "";
-        } catch (err) {
-          estado.qrRuntimeErr = "BD:" + String(err && err.message ? err.message : err).slice(0, 24);
+        } catch (_) {
           return "";
         }
       }
@@ -1302,7 +1254,7 @@
               tryInvert: true,
               maxNumberOfSymbols: 1
             }),
-            600,
+            450,
             "WASM timeout"
           );
           if (Array.isArray(res) && res.length > 0) {
@@ -1311,22 +1263,6 @@
           return "";
         } catch (err) {
           estado.qrRuntimeErr = "W:" + String(err && err.message ? err.message : err).slice(0, 24);
-          return "";
-        }
-      }
-
-      async function decodificarZbar(imgData) {
-        if (!estado.zbarApi || typeof estado.zbarApi.scanImageData !== "function") return "";
-        try {
-          var syms = await withTimeout(estado.zbarApi.scanImageData(imgData), 550, "ZBar timeout");
-          if (Array.isArray(syms) && syms.length > 0) {
-            var s0 = syms[0];
-            if (typeof s0.decode === "function") return String(s0.decode() || "");
-            if (s0.data) return String(s0.data);
-          }
-          return "";
-        } catch (err) {
-          estado.qrRuntimeErr = "Z:" + String(err && err.message ? err.message : err).slice(0, 24);
           return "";
         }
       }
@@ -1357,35 +1293,8 @@
         }
       }
 
-      async function intentarDecodificarCanvas(canvasEl, ctxEl, w, h, usarJsQr) {
-        var texto = await decodificarBD(canvasEl);
-        if (texto) return texto;
-
-        var imgData = ctxEl.getImageData(0, 0, w, h);
-
-        if (estado.wasmListo) {
-          texto = await decodificarWasm(imgData);
-          if (texto) return texto;
-        }
-
-        if (estado.zbarApi) {
-          texto = await decodificarZbar(imgData);
-          if (texto) return texto;
-        }
-
-        texto = decodificarZxingBrowser(canvasEl);
-        if (texto) return texto;
-
-        if (usarJsQr) {
-          texto = decodificarJsQr(imgData);
-          if (texto) return texto;
-        }
-
-        return "";
-      }
-
       async function escanearQrFrame() {
-        if (estado.qrOcupado) return;
+        if (estado.qrOcupado || estado.registrando) return;
         var video = $("camVideo");
         if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
 
@@ -1396,65 +1305,70 @@
 
         estado.qrOcupado = true;
         if (estado.qrOcupadoWatchdog) clearTimeout(estado.qrOcupadoWatchdog);
-        estado.qrOcupadoWatchdog = setTimeout(function () { estado.qrOcupado = false; }, 2200);
+        estado.qrOcupadoWatchdog = setTimeout(function () { estado.qrOcupado = false; }, 1800);
 
         estado.qrScans++;
         estado.qrTick = (estado.qrTick + 1) % 4;
         var texto = "";
 
         try {
-          // 1) Detector nativo directo al video (más rápido en Android/ChromeOS/macOS)
+          // 1) Detector nativo directo al video (casi 0ms de CPU en Android/macOS)
           if (estado.bdDetector) {
             texto = await decodificarBD(video);
           }
 
-          // 2) Recorte central escalado con suavizado de alta calidad (ideal para QR de carnet dentro del óvalo)
+          // 2) Un solo canvas por turno (alterna zoom central 62%, zoom 44%, cuadro completo y espejo)
           if (!texto) {
-            var factor = estado.qrTick === 0 ? 0.62 : (estado.qrTick === 1 ? 0.42 : 0.78);
-            var side = Math.round(Math.min(vw, vh) * factor);
-            var sx = Math.max(0, Math.round((vw - side) / 2));
-            var sy = Math.max(0, Math.round((vh - side) / 2));
-            var sz = 680;
-            if (qrRoiCanvas.width !== sz || qrRoiCanvas.height !== sz) {
-              qrRoiCanvas.width = sz;
-              qrRoiCanvas.height = sz;
-            }
-            qrRoiCtx.imageSmoothingEnabled = true;
-            qrRoiCtx.imageSmoothingQuality = "high";
-            qrRoiCtx.drawImage(video, sx, sy, side, side, 0, 0, sz, sz);
-            texto = await intentarDecodificarCanvas(qrRoiCanvas, qrRoiCtx, sz, sz, true);
-          }
+            var cw = 560, ch = 560;
 
-          // 3) Cuadro completo si el QR está fuera del centro
-          if (!texto && (estado.qrTick === 0 || estado.qrTick === 2)) {
-            var maxDim = 960;
-            var scale = Math.min(1, maxDim / Math.max(vw, vh));
-            var fw = Math.round(vw * scale);
-            var fh = Math.round(vh * scale);
-            if (qrFullCanvas.width !== fw || qrFullCanvas.height !== fh) {
-              qrFullCanvas.width = fw;
-              qrFullCanvas.height = fh;
+            if (estado.qrTick === 0 || estado.qrTick === 1) {
+              var factor = estado.qrTick === 0 ? 0.62 : 0.44;
+              var side = Math.round(Math.min(vw, vh) * factor);
+              var sx = Math.max(0, Math.round((vw - side) / 2));
+              var sy = Math.max(0, Math.round((vh - side) / 2));
+              if (qrWorkCanvas.width !== cw || qrWorkCanvas.height !== ch) {
+                qrWorkCanvas.width = cw;
+                qrWorkCanvas.height = ch;
+              }
+              qrWorkCtx.imageSmoothingEnabled = true;
+              qrWorkCtx.imageSmoothingQuality = "high";
+              qrWorkCtx.drawImage(video, sx, sy, side, side, 0, 0, cw, ch);
+            } else {
+              var scale = Math.min(1, 760 / Math.max(vw, vh));
+              cw = Math.round(vw * scale);
+              ch = Math.round(vh * scale);
+              if (qrWorkCanvas.width !== cw || qrWorkCanvas.height !== ch) {
+                qrWorkCanvas.width = cw;
+                qrWorkCanvas.height = ch;
+              }
+              qrWorkCtx.imageSmoothingEnabled = true;
+              qrWorkCtx.imageSmoothingQuality = "high";
+              if (estado.qrTick === 3) {
+                qrWorkCtx.save();
+                qrWorkCtx.translate(cw, 0);
+                qrWorkCtx.scale(-1, 1);
+                qrWorkCtx.drawImage(video, 0, 0, cw, ch);
+                qrWorkCtx.restore();
+              } else {
+                qrWorkCtx.drawImage(video, 0, 0, cw, ch);
+              }
             }
-            qrFullCtx.imageSmoothingEnabled = true;
-            qrFullCtx.imageSmoothingQuality = "high";
-            qrFullCtx.drawImage(video, 0, 0, fw, fh);
-            texto = await intentarDecodificarCanvas(qrFullCanvas, qrFullCtx, fw, fh, true);
-          }
 
-          // 4) Respaldo espejo horizontal (solo por si una cámara USB entrega imagen volteada de fábrica)
-          if (!texto && estado.qrTick === 3) {
-            var mw = Math.min(vw, 720);
-            var mh = Math.round(vh * (mw / vw));
-            if (qrFlipCanvas.width !== mw || qrFlipCanvas.height !== mh) {
-              qrFlipCanvas.width = mw;
-              qrFlipCanvas.height = mh;
+            if (estado.bdDetector) {
+              texto = await decodificarBD(qrWorkCanvas);
             }
-            qrFlipCtx.save();
-            qrFlipCtx.translate(mw, 0);
-            qrFlipCtx.scale(-1, 1);
-            qrFlipCtx.drawImage(video, 0, 0, mw, mh);
-            qrFlipCtx.restore();
-            texto = await intentarDecodificarCanvas(qrFlipCanvas, qrFlipCtx, mw, mh, false);
+
+            if (!texto) {
+              var imgData = qrWorkCtx.getImageData(0, 0, cw, ch);
+              if (estado.wasmListo) {
+                texto = await decodificarWasm(imgData);
+              }
+              if (!texto && !estado.wasmListo) {
+                texto = decodificarZxingBrowser(qrWorkCanvas) || decodificarJsQr(imgData);
+              } else if (!texto && estado.qrTick === 0) {
+                texto = decodificarJsQr(imgData);
+              }
+            }
           }
 
           if (texto) {
@@ -1480,10 +1394,10 @@
 
       async function bucleQr() {
         await escanearQrFrame();
-        setTimeout(bucleQr, 170);
+        setTimeout(bucleQr, 240);
       }
 
-      /* ====== RECONOCIMIENTO FACIAL FLUÍDO (GATEKEEPER TINY -> SSD 128-D) ====== */
+      /* ====== RECONOCIMIENTO FACIAL DIRECTO (EXACTO AL QUE YA FUNCIONABA EN v6.7) ====== */
       async function cargarModelosIA() {
         if (typeof faceapi === "undefined") {
           estado.lastErr = "faceapi no cargó";
@@ -1504,12 +1418,11 @@
           }
 
           await Promise.all([
-            faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
             faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
             faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
             faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
           ]);
-          estado.iaDetector = "tiny+ssd";
+          estado.iaDetector = "ssd";
           estado.iaLista = true;
           $("pillIA").textContent = "IA lista · " + estado.rostrosListos + " rostros · QR activo";
         } catch (errSsd) {
@@ -1521,6 +1434,7 @@
             ]);
             estado.iaDetector = "tiny";
             estado.iaLista = true;
+            $("pillIA").textContent = "IA lista · " + estado.rostrosListos + " rostros · QR activo";
           } catch (err) {
             estado.lastErr = "IA:" + (err.message || String(err));
           }
@@ -1557,80 +1471,70 @@
         return { dni: bestDni, dist: bestDist };
       }
 
+      async function detectarRostro(inputEl) {
+        if (estado.iaDetector === "ssd") {
+          return faceapi
+            .detectSingleFace(inputEl, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.36 }))
+            .withFaceLandmarks()
+            .withFaceDescriptor();
+        }
+        return faceapi
+          .detectSingleFace(inputEl, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.35 }))
+          .withFaceLandmarks()
+          .withFaceDescriptor();
+      }
+
       async function bucleFacial() {
-        var espera = 280;
         try {
           var video = $("camVideo");
           if (estado.iaLista && estado.faceMatcher && !estado.registrando && video && video.readyState >= 2 && video.videoWidth > 0) {
             var vw = video.videoWidth, vh = video.videoHeight;
-            var gw = 224, gh = Math.max(126, Math.round(224 * (vh / vw)));
-            if (faceGateCanvas.width !== gw || faceGateCanvas.height !== gh) {
-              faceGateCanvas.width = gw;
-              faceGateCanvas.height = gh;
+            var cw = 640, ch = Math.max(240, Math.round(640 * (vh / vw)));
+            if (faceCanvas.width !== cw || faceCanvas.height !== ch) {
+              faceCanvas.width = cw;
+              faceCanvas.height = ch;
             }
-            faceGateCtx.drawImage(video, 0, 0, gw, gh);
+            faceCtx.drawImage(video, 0, 0, cw, ch);
 
-            var hayRostro = await faceapi.detectSingleFace(
-              faceGateCanvas,
-              new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.42 })
-            );
-
+            var det = await detectarRostro(faceCanvas);
             var oval = $("ovalGuide");
-            if (hayRostro) {
-              var cw = 480, ch = Math.max(270, Math.round(480 * (vh / vw)));
-              if (faceSsdCanvas.width !== cw || faceSsdCanvas.height !== ch) {
-                faceSsdCanvas.width = cw;
-                faceSsdCanvas.height = ch;
+
+            if (det && det.descriptor) {
+              if (!oval.classList.contains("ok") && !oval.classList.contains("warn")) {
+                oval.classList.add("track");
               }
-              faceSsdCtx.drawImage(video, 0, 0, cw, ch);
-
-              var det = (estado.iaDetector.indexOf("ssd") !== -1)
-                ? await faceapi
-                    .detectSingleFace(faceSsdCanvas, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.38 }))
-                    .withFaceLandmarks()
-                    .withFaceDescriptor()
-                : await faceapi
-                    .detectSingleFace(faceSsdCanvas, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.36 }))
-                    .withFaceLandmarks()
-                    .withFaceDescriptor();
-
-              if (det && det.descriptor) {
-                if (!oval.classList.contains("ok") && !oval.classList.contains("warn")) {
-                  oval.classList.add("track");
-                }
-                var match = encontrarMejorCoincidencia(det.descriptor);
-                var ahora = Date.now();
-                if (match) {
-                  var necesario = match.dist <= 0.41 ? 1 : 2;
-                  if (estado.streakDni === match.dni && (ahora - estado.streakTs) < 2200) {
-                    estado.streakCount++;
-                  } else {
-                    estado.streakDni = match.dni;
-                    estado.streakCount = 1;
-                  }
-                  estado.streakTs = ahora;
-
-                  if (estado.streakCount >= necesario) {
-                    estado.streakCount = 0;
-                    ejecutarRegistro(match.dni, "FACIAL");
-                  }
+              var match = encontrarMejorCoincidencia(det.descriptor);
+              var ahora = Date.now();
+              if (match) {
+                var necesario = match.dist <= 0.41 ? 1 : 2;
+                if (estado.streakDni === match.dni && (ahora - estado.streakTs) < 2000) {
+                  estado.streakCount++;
                 } else {
-                  estado.streakDni = "";
-                  estado.streakCount = 0;
+                  estado.streakDni = match.dni;
+                  estado.streakCount = 1;
                 }
+                estado.streakTs = ahora;
+
+                if (estado.streakCount >= necesario) {
+                  estado.streakCount = 0;
+                  ejecutarRegistro(match.dni, "FACIAL");
+                }
+              } else {
+                estado.streakDni = "";
+                estado.streakCount = 0;
               }
             } else {
               oval.classList.remove("track");
               estado.lastFaceInfo = "sinRostro";
               estado.streakDni = "";
               estado.streakCount = 0;
-              espera = 340;
             }
+            actualizarDiag();
           }
         } catch (errF) {
           estado.lastErr = "F:" + (errF.message || String(errF));
         }
-        setTimeout(bucleFacial, espera);
+        setTimeout(bucleFacial, 280);
       }
 
       function aplicarEspejoVideo() {
