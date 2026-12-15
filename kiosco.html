@@ -7,6 +7,16 @@
   <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/zxing-wasm@2/dist/iife/reader/index.js"></script>
+  <script type="module">
+    try {
+      const zbarWasm = await import("https://cdn.jsdelivr.net/npm/@undecaf/zbar-wasm@0.11.0/dist/index.js");
+      window.zbarWasm = zbarWasm;
+      window.__zbarEstado = "OK";
+    } catch (err) {
+      window.__zbarEstado = "ERR:" + (err && err.message ? err.message : String(err));
+    }
+    window.dispatchEvent(new Event("zbar-ready"));
+  </script>
   <style>
     :root {
       --bg: #050a18;
@@ -35,7 +45,6 @@
       -webkit-user-select: none;
     }
 
-    /* CÁMARA 100% PANTALLA COMPLETA SIN RECUADRO LATERAL */
     .cam-stage {
       position: fixed;
       inset: 0;
@@ -100,7 +109,6 @@
       box-shadow: 0 0 30px rgba(239, 68, 68, 0.58);
     }
 
-    /* TOAST FLOTANTE DE RESULTADO (SOLO AL ESCANEAR O DETECTAR) */
     .toast-status {
       position: absolute;
       top: 16px;
@@ -162,7 +170,6 @@
       margin-top: 2px;
     }
 
-    /* HUD OVERLAY: SOLO APARECE AL TOCAR LA PANTALLA */
     .cam-hud {
       position: absolute;
       inset: 0;
@@ -275,7 +282,6 @@
 
     .cam-err-box.show { display: flex; }
 
-    /* DRAWER LATERAL FLOTANTE (SOLO AL TOCAR 📋 PANEL / DNI) */
     .drawer-bg {
       position: fixed;
       inset: 0;
@@ -455,14 +461,12 @@
       <div id="ovalGuide" class="oval-guide"></div>
     </div>
 
-    <!-- AVISO FLOTANTE SOLO AL DETECTAR ROSTRO / QR -->
     <div id="toastStatus" class="toast-status">
       <div id="toastTag" class="toast-tag">ESPERANDO MARCA</div>
       <div id="toastTitle" class="toast-title">Listo para escanear</div>
       <div id="toastSub" class="toast-sub"></div>
     </div>
 
-    <!-- HUD QUE SOLO APARECE AL TOCAR LA PANTALLA -->
     <div id="camHud" class="cam-hud">
       <div class="hud-top">
         <div class="hud-pills" onclick="event.stopPropagation()">
@@ -481,7 +485,7 @@
 
       <div class="hud-bottom" onclick="event.stopPropagation()">
         <span class="pill">Ubique su rostro en el óvalo o muestre el QR del carnet</span>
-        <div id="diagBar" class="diag-bar">v7.2 | Iniciando...</div>
+        <div id="diagBar" class="diag-bar">v7.3 | Iniciando...</div>
       </div>
     </div>
 
@@ -492,7 +496,6 @@
     </div>
   </section>
 
-  <!-- PANEL FLOTANTE (SOLO AL TOCAR 📋 PANEL / DNI) -->
   <div id="drawerPanel" class="drawer-bg" onclick="cerrarPanel(event)">
     <aside class="sidebar" onclick="event.stopPropagation()">
       <div class="side-head">
@@ -639,6 +642,7 @@
         pendientes: 0,
         sinRostro: 0,
         qrEngine: "-",
+        zbarEstado: window.__zbarEstado || "cargando",
         wasmEstado: "cargando",
         qrScans: 0,
         qrTick: 0,
@@ -663,6 +667,8 @@
 
       var qrRoiCanvas = document.createElement("canvas");
       var qrRoiCtx = qrRoiCanvas.getContext("2d", { willReadFrequently: true });
+      var qrSoftCanvas = document.createElement("canvas");
+      var qrSoftCtx = qrSoftCanvas.getContext("2d", { willReadFrequently: true });
       var qrFullCanvas = document.createElement("canvas");
       var qrFullCtx = qrFullCanvas.getContext("2d", { willReadFrequently: true });
       var qrDownCanvas = document.createElement("canvas");
@@ -691,11 +697,11 @@
         var bar = $("diagBar");
         if (!bar) return;
         bar.textContent =
-          "v7.2 | Cám:" + estado.camInfo +
+          "v7.3 | Cám:" + estado.camInfo +
           " | IA(" + estado.iaDetector + "/" + estado.iaBackend + "):" + (estado.iaLista ? "OK" : "cargando") +
           " | Rostros:" + estado.rostrosListos +
           " | ÚltRostro:" + estado.lastFaceInfo +
-          " | QR(" + estado.qrEngine + "|W:" + estado.wasmEstado + "|#" + estado.qrScans + "):" + estado.lastQrVal +
+          " | QR(" + estado.qrEngine + "|Z:" + estado.zbarEstado + "|W:" + estado.wasmEstado + "|#" + estado.qrScans + "):" + estado.lastQrVal +
           " | Err:" + estado.lastErr;
       }
 
@@ -1041,8 +1047,14 @@
 
           if (!res || res.ok === false) {
             var msgErr = (res && (res.mensaje || res.message)) || "No registrado";
-            mostrarTarjeta("err", "NO REGISTRADO", nombreRef, msgErr, msgErr);
-            estado.lastErr = msgErr;
+            var esAvisoJornada = /ya\s+sal|ya\s+marc|complet/i.test(msgErr);
+            if (esAvisoJornada) {
+              mostrarTarjeta("warn", "JORNADA COMPLETADA", nombreRef, msgErr, msgErr);
+              estado.lastErr = "ninguno";
+            } else {
+              mostrarTarjeta("err", "NO REGISTRADO", nombreRef, msgErr, msgErr);
+              estado.lastErr = msgErr;
+            }
           } else {
             var mov = String(res.movimiento || res.estado || "").toUpperCase();
             var nombreReal = res.nombre || nombreRef;
@@ -1095,7 +1107,7 @@
         ejecutarRegistro(dni, "MANUAL");
       };
 
-      /* ====== LECTURA QR MULTI-MOTOR SIN BLOQUEAR VIDEO ====== */
+      /* ====== LECTURA QR MULTI-MOTOR (ZBAR + ZXING WASM + JSQR) ====== */
       function extraerDniDeQr(textoRaw) {
         var t = String(textoRaw || "").trim();
         if (!t) return "";
@@ -1186,6 +1198,19 @@
         });
       }
 
+      function actualizarNombreMotoresQr() {
+        var activos = [];
+        if (estado.bdDetector) activos.push("BD");
+        if (window.zbarWasm && typeof window.zbarWasm.scanImageData === "function") activos.push("ZBAR");
+        if (window.ZXingWASM && typeof window.ZXingWASM.readBarcodes === "function") activos.push("WASM");
+        activos.push(estado.qrWorker ? "W-jsQR" : "jsQR");
+        estado.qrEngine = activos.join("+");
+        estado.zbarEstado = window.__zbarEstado || (window.zbarWasm ? "OK" : "NO");
+        actualizarDiag();
+      }
+
+      window.addEventListener("zbar-ready", actualizarNombreMotoresQr);
+
       async function inicializarMotoresQr() {
         iniciarQrWorker();
 
@@ -1225,16 +1250,29 @@
           estado.wasmEstado = window.ZXingWASM ? "OK" : "NO";
         }
 
-        var activos = [];
-        if (estado.bdDetector) activos.push("BD");
-        if (window.ZXingWASM && typeof window.ZXingWASM.readBarcodes === "function") activos.push("WASM");
-        activos.push(estado.qrWorker ? "W-jsQR" : "jsQR");
-        estado.qrEngine = activos.join("+");
-        actualizarDiag();
+        actualizarNombreMotoresQr();
+      }
+
+      async function decodificarZbar(imgData) {
+        if (!window.zbarWasm || typeof window.zbarWasm.scanImageData !== "function" || !imgData) return "";
+        try {
+          var syms = await window.zbarWasm.scanImageData(imgData);
+          if (Array.isArray(syms) && syms.length > 0 && syms[0]) {
+            var txt = typeof syms[0].decode === "function" ? syms[0].decode() : (syms[0].data || "");
+            if (txt) {
+              estado.zbarEstado = "OK";
+              return String(txt);
+            }
+          }
+        } catch (errZ) {
+          estado.zbarEstado = "ERR";
+          estado.lastErr = "ZBAR:" + (errZ && errZ.message ? errZ.message : String(errZ));
+        }
+        return "";
       }
 
       async function decodificarWasm(imgData, modo) {
-        if (!window.ZXingWASM || typeof window.ZXingWASM.readBarcodes !== "function") return "";
+        if (!window.ZXingWASM || typeof window.ZXingWASM.readBarcodes !== "function" || !imgData) return "";
         try {
           var opts = {
             formats: ["QRCode"],
@@ -1258,86 +1296,11 @@
         return "";
       }
 
-      // Estira contraste por percentiles + enfoque radio 2 (restaura módulos borrosos impresos en papel)
-      function prepararRoiQr(imgData, aplicarNitidez) {
-        var w = imgData.width, h = imgData.height;
-        var src = imgData.data;
-        var n = w * h;
-        var gray = new Uint8Array(n);
-        var hist = new Uint32Array(256);
-
-        for (var i = 0, p = 0; i < n; i++, p += 4) {
-          var lum = (src[p] * 77 + src[p + 1] * 150 + src[p + 2] * 29) >> 8;
-          gray[i] = lum;
-          hist[lum]++;
-        }
-
-        var loTarget = Math.floor(n * 0.02);
-        var hiTarget = Math.floor(n * 0.98);
-        var sum = 0, pLo = 0, pHi = 255;
-        for (var v = 0; v < 256; v++) {
-          sum += hist[v];
-          if (sum >= loTarget) { pLo = v; break; }
-        }
-        sum = 0;
-        for (var v2 = 0; v2 < 256; v2++) {
-          sum += hist[v2];
-          if (sum >= hiTarget) { pHi = v2; break; }
-        }
-
-        var rango = pHi - pLo;
-        var stretched = new Uint8Array(n);
-        if (rango >= 14) {
-          var escala = 255 / rango;
-          for (var j = 0; j < n; j++) {
-            var val = Math.round((gray[j] - pLo) * escala);
-            stretched[j] = val < 0 ? 0 : (val > 255 ? 255 : val);
-          }
-        } else {
-          stretched.set(gray);
-        }
-
-        var outData = new Uint8ClampedArray(n * 4);
-        if (!aplicarNitidez || w < 10 || h < 10) {
-          for (var k = 0, q = 0; k < n; k++, q += 4) {
-            var g0 = stretched[k];
-            outData[q] = outData[q + 1] = outData[q + 2] = g0;
-            outData[q + 3] = 255;
-          }
-          return new ImageData(outData, w, h);
-        }
-
-        // Desenfoque separable 5-tap (radio 2) para recuperar bordes de módulos QR desenfocados
-        var tmpH = new Uint16Array(n);
-        for (var y = 0; y < h; y++) {
-          var row = y * w;
-          for (var x = 0; x < w; x++) {
-            var xm2 = x > 1 ? x - 2 : 0;
-            var xm1 = x > 0 ? x - 1 : 0;
-            var xp1 = x + 1 < w ? x + 1 : w - 1;
-            var xp2 = x + 2 < w ? x + 2 : w - 1;
-            tmpH[row + x] = stretched[row + xm2] + stretched[row + xm1] + stretched[row + x] + stretched[row + xp1] + stretched[row + xp2];
-          }
-        }
-
-        for (var y2 = 0; y2 < h; y2++) {
-          var ym2 = (y2 > 1 ? y2 - 2 : 0) * w;
-          var ym1 = (y2 > 0 ? y2 - 1 : 0) * w;
-          var y0  = y2 * w;
-          var yp1 = (y2 + 1 < h ? y2 + 1 : h - 1) * w;
-          var yp2 = (y2 + 2 < h ? y2 + 2 : h - 1) * w;
-          for (var x2 = 0; x2 < w; x2++) {
-            var blur = (tmpH[ym2 + x2] + tmpH[ym1 + x2] + tmpH[y0 + x2] + tmpH[yp1 + x2] + tmpH[yp2 + x2]) / 25;
-            var c = stretched[y0 + x2];
-            var sharp = Math.round(c + 1.15 * (c - blur));
-            if (sharp < 0) sharp = 0;
-            else if (sharp > 255) sharp = 255;
-            var idx = (y0 + x2) * 4;
-            outData[idx] = outData[idx + 1] = outData[idx + 2] = sharp;
-            outData[idx + 3] = 255;
-          }
-        }
-        return new ImageData(outData, w, h);
+      async function probarMotoresEnImagen(imgData, modoWasm) {
+        var t = await decodificarZbar(imgData);
+        if (!t) t = await decodificarWasm(imgData, modoWasm || "local");
+        if (!t) t = await qrWorkerDecodificar(imgData);
+        return t;
       }
 
       async function escanearQrFrame() {
@@ -1354,7 +1317,6 @@
         estado.qrScans++;
 
         try {
-          // 1) Native BarcodeDetector (rápido si está disponible)
           if (estado.bdDetector) {
             try {
               var hits = await estado.bdDetector.detect(video);
@@ -1362,41 +1324,40 @@
             } catch (_) {}
           }
 
-          // 2) Turno 0: Recorte central 56% a resolución nativa 1:1 (sin interpolar)
+          // Turno 0: Recorte central 62% a resolución nativa 1:1 (sin filtros)
           if (!texto && turno === 0) {
-            var s0 = Math.round(Math.min(vw, vh) * 0.56);
+            var s0 = Math.round(Math.min(vw, vh) * 0.62);
             var x0 = Math.max(0, Math.round((vw - s0) / 2));
             var y0 = Math.max(0, Math.round((vh - s0) / 2));
-            var sz0 = Math.min(s0, 480);
+            var sz0 = Math.min(s0, 500);
             if (qrRoiCanvas.width !== sz0 || qrRoiCanvas.height !== sz0) {
               qrRoiCanvas.width = sz0;
               qrRoiCanvas.height = sz0;
             }
             qrRoiCtx.drawImage(video, x0, y0, s0, s0, 0, 0, sz0, sz0);
-            var img0 = qrRoiCtx.getImageData(0, 0, sz0, sz0);
-            texto = await decodificarWasm(img0, "local");
-            if (!texto) texto = await qrWorkerDecodificar(img0);
+            texto = await probarMotoresEnImagen(qrRoiCtx.getImageData(0, 0, sz0, sz0), "local");
           }
 
-          // 3) Turno 1: Recorte central 56% con estirado de contraste + enfoque radio 2
+          // Turno 1: Suavizado anti-halos (borra bordes blancos falsos de la cámara + contraste limpio)
           if (!texto && turno === 1) {
-            var s1 = Math.round(Math.min(vw, vh) * 0.56);
+            var s1 = Math.round(Math.min(vw, vh) * 0.58);
             var x1 = Math.max(0, Math.round((vw - s1) / 2));
             var y1 = Math.max(0, Math.round((vh - s1) / 2));
             var sz1 = Math.min(s1, 460);
-            if (qrRoiCanvas.width !== sz1 || qrRoiCanvas.height !== sz1) {
-              qrRoiCanvas.width = sz1;
-              qrRoiCanvas.height = sz1;
+            if (qrSoftCanvas.width !== sz1 || qrSoftCanvas.height !== sz1) {
+              qrSoftCanvas.width = sz1;
+              qrSoftCanvas.height = sz1;
             }
-            qrRoiCtx.drawImage(video, x1, y1, s1, s1, 0, 0, sz1, sz1);
-            var raw1 = qrRoiCtx.getImageData(0, 0, sz1, sz1);
-            var enh1 = prepararRoiQr(raw1, true);
-            texto = await decodificarWasm(enh1, "denoise");
-            if (!texto) texto = await decodificarWasm(enh1, "global");
-            if (!texto) texto = await qrWorkerDecodificar(enh1);
+            qrSoftCtx.save();
+            qrSoftCtx.filter = "blur(0.75px) contrast(135%) brightness(104%)";
+            qrSoftCtx.drawImage(video, x1, y1, s1, s1, 0, 0, sz1, sz1);
+            qrSoftCtx.restore();
+            var imgSoft = qrSoftCtx.getImageData(0, 0, sz1, sz1);
+            texto = await probarMotoresEnImagen(imgSoft, "denoise");
+            if (!texto) texto = await decodificarWasm(imgSoft, "global");
           }
 
-          // 4) Turno 2: Cuadro completo (cualquier posición) + respaldo espejado
+          // Turno 2: Cuadro completo (cualquier posición) + respaldo espejado
           if (!texto && turno === 2) {
             var fw = Math.min(vw, 1280);
             var fh = Math.round(vh * (fw / vw));
@@ -1405,12 +1366,10 @@
               qrFullCanvas.height = fh;
             }
             qrFullCtx.drawImage(video, 0, 0, fw, fh);
-            var fullImg = qrFullCtx.getImageData(0, 0, fw, fh);
-            texto = await decodificarWasm(fullImg, "local");
-            if (!texto) texto = await qrWorkerDecodificar(fullImg);
+            texto = await probarMotoresEnImagen(qrFullCtx.getImageData(0, 0, fw, fh), "local");
 
             if (!texto) {
-              var sm = Math.round(Math.min(vw, vh) * 0.56);
+              var sm = Math.round(Math.min(vw, vh) * 0.60);
               var xm = Math.max(0, Math.round((vw - sm) / 2));
               var ym = Math.max(0, Math.round((vh - sm) / 2));
               var msz = Math.min(sm, 440);
@@ -1423,37 +1382,24 @@
               qrFlipCtx.scale(-1, 1);
               qrFlipCtx.drawImage(video, xm, ym, sm, sm, 0, 0, msz, msz);
               qrFlipCtx.restore();
-              texto = await decodificarWasm(qrFlipCtx.getImageData(0, 0, msz, msz), "local");
+              texto = await probarMotoresEnImagen(qrFlipCtx.getImageData(0, 0, msz, msz), "local");
             }
           }
 
-          // 5) Turno 3: Zoom central 38% + reducción suave (ayuda a enfocar QR muy densos)
+          // Turno 3: Zoom central 42% + reducción suave 0.62x (ayuda a unir módulos cuando hay desenfoque)
           if (!texto && turno === 3) {
-            var s3 = Math.round(Math.min(vw, vh) * 0.38);
+            var s3 = Math.round(Math.min(vw, vh) * 0.42);
             var x3 = Math.max(0, Math.round((vw - s3) / 2));
             var y3 = Math.max(0, Math.round((vh - s3) / 2));
-            var sz3 = Math.min(s3, 320);
-            if (qrRoiCanvas.width !== sz3 || qrRoiCanvas.height !== sz3) {
-              qrRoiCanvas.width = sz3;
-              qrRoiCanvas.height = sz3;
+            var dsz = Math.max(180, Math.round(s3 * 0.62));
+            if (qrDownCanvas.width !== dsz || qrDownCanvas.height !== dsz) {
+              qrDownCanvas.width = dsz;
+              qrDownCanvas.height = dsz;
             }
-            qrRoiCtx.drawImage(video, x3, y3, s3, s3, 0, 0, sz3, sz3);
-            var enh3 = prepararRoiQr(qrRoiCtx.getImageData(0, 0, sz3, sz3), true);
-            texto = await decodificarWasm(enh3, "denoise");
-
-            if (!texto) {
-              var dsz = Math.round(sz3 * 0.72);
-              if (qrDownCanvas.width !== dsz || qrDownCanvas.height !== dsz) {
-                qrDownCanvas.width = dsz;
-                qrDownCanvas.height = dsz;
-              }
-              qrDownCtx.imageSmoothingEnabled = true;
-              qrDownCtx.imageSmoothingQuality = "high";
-              qrDownCtx.drawImage(qrRoiCanvas, 0, 0, sz3, sz3, 0, 0, dsz, dsz);
-              var enhDown = prepararRoiQr(qrDownCtx.getImageData(0, 0, dsz, dsz), true);
-              texto = await decodificarWasm(enhDown, "global");
-              if (!texto) texto = await qrWorkerDecodificar(enhDown);
-            }
+            qrDownCtx.imageSmoothingEnabled = true;
+            qrDownCtx.imageSmoothingQuality = "high";
+            qrDownCtx.drawImage(video, x3, y3, s3, s3, 0, 0, dsz, dsz);
+            texto = await probarMotoresEnImagen(qrDownCtx.getImageData(0, 0, dsz, dsz), "global");
           }
 
           if (texto) {
@@ -1580,7 +1526,6 @@
             var sx = Math.max(0, Math.round((vw - cwCrop) / 2));
             var sy = Math.max(0, Math.round((vh - cwCrop) / 2));
 
-            // 1) Guardián ultraligero TinyFaceDetector (mantiene la cámara fluida a 30 FPS)
             if (faceGateCanvas.width !== 240) {
               faceGateCanvas.width = 240;
               faceGateCanvas.height = 240;
@@ -1612,7 +1557,6 @@
                 var match = encontrarMejorCoincidencia(det.descriptor);
 
                 if (!match) {
-                  // Intento espejo si la cámara invertida afecta alguna muestra
                   faceCtx.save();
                   faceCtx.translate(384, 0);
                   faceCtx.scale(-1, 1);
