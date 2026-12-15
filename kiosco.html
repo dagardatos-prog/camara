@@ -1,1369 +1,342 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-  <meta http-equiv="Pragma" content="no-cache">
-  <title>Kiosco Biométrico · C.E.M.G. Juan Lindo</title>
-  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js" crossorigin="anonymous"></script>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
-    html, body {
-      width: 100%;
-      height: 100%;
-      background: #020617;
-      color: #f8fafc;
-      overflow: hidden;
-      user-select: none;
-    }
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js" crossorigin="anonymous"></script>
 
-    #visorFull {
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100dvh;
-      background: #000;
-      overflow: hidden;
-    }
-    video#videoKiosco {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-    video#videoKiosco.espejo {
-      transform: scaleX(-1);
-    }
+<div class="space-y-4 text-slate-100">
+  <div id="afToast" class="hidden rounded-xl border px-4 py-2.5 text-xs font-bold"></div>
 
-    /* Óvalo vertical 3:4 amarillo punteado */
-    .capa-guia {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      z-index: 10;
-    }
-    .ovalo-captura {
-      position: relative;
-      height: min(68dvh, 76vw * 4 / 3);
-      aspect-ratio: 3 / 4;
-      max-width: 84vw;
-      max-height: 76dvh;
-      border-radius: 50% / 44%;
-      border: 4px dashed #facc15;
-      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.22), 0 0 24px rgba(250, 204, 21, 0.35);
-      transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
-    }
-    .ovalo-captura.escaner {
-      border: 4px dashed #22d3ee;
-      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.22), 0 0 32px rgba(34, 211, 238, 0.55);
-    }
-    .ovalo-captura.alerta {
-      border: 4px dashed #fb923c;
-      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.22), 0 0 32px rgba(251, 146, 60, 0.65);
-    }
-    .ovalo-captura.ok {
-      border: 4px solid #10b981;
-      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.22), 0 0 44px rgba(16, 185, 129, 0.85);
-      transform: scale(1.02);
-    }
-    .ovalo-captura.tarde {
-      border: 4px solid #f97316;
-      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.22), 0 0 44px rgba(249, 115, 22, 0.85);
-    }
-    .ovalo-captura.salida {
-      border: 4px solid #38bdf8;
-      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.22), 0 0 44px rgba(56, 189, 248, 0.85);
-    }
-
-    #pillEstado {
-      position: fixed;
-      left: 50%;
-      bottom: max(18px, env(safe-area-inset-bottom));
-      transform: translateX(-50%);
-      z-index: 20;
-      pointer-events: none;
-      background: rgba(15, 23, 42, 0.88);
-      border: 1px solid rgba(148, 163, 184, 0.35);
-      backdrop-filter: blur(8px);
-      color: #e2e8f0;
-      padding: 10px 20px;
-      border-radius: 14px;
-      font-size: clamp(13px, 2vw, 16px);
-      font-weight: 700;
-      text-align: center;
-      max-width: 90vw;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
-      transition: background 0.2s, border-color 0.2s, color 0.2s;
-    }
-    #pillEstado.ok { background: rgba(6, 78, 59, 0.92); border-color: #10b981; color: #d1fae5; }
-    #pillEstado.warn { background: rgba(120, 53, 15, 0.92); border-color: #f59e0b; color: #fef3c7; }
-    #pillEstado.err { background: rgba(127, 29, 29, 0.92); border-color: #ef4444; color: #fee2e2; }
-
-    #tarjetaMarca {
-      position: fixed;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%) scale(0.92);
-      z-index: 30;
-      width: min(440px, 88vw);
-      background: rgba(15, 23, 42, 0.96);
-      border: 2px solid #10b981;
-      border-radius: 22px;
-      padding: 22px;
-      text-align: center;
-      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.18s ease, transform 0.18s ease;
-    }
-    #tarjetaMarca.visible { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-    #tarjetaMarca.tarde { border-color: #f97316; }
-    #tarjetaMarca.salida { border-color: #38bdf8; }
-    #tarjetaMarca.rebote { border-color: #f59e0b; }
-    #tarjetaMarca .badge-tipo {
-      display: inline-block;
-      padding: 5px 14px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 900;
-      letter-spacing: 0.8px;
-      text-transform: uppercase;
-      margin-bottom: 10px;
-      background: #065f46;
-      color: #6ee7b7;
-    }
-    #tarjetaMarca.tarde .badge-tipo { background: #7c2d12; color: #fed7aa; }
-    #tarjetaMarca.salida .badge-tipo { background: #0c4a6e; color: #bae6fd; }
-    #tarjetaMarca.rebote .badge-tipo { background: #78350f; color: #fde68a; }
-    #tarjetaMarca .saludo { font-size: clamp(24px, 4.5vw, 32px); font-weight: 900; color: #fff; margin-bottom: 4px; }
-    #tarjetaMarca .nombre-full { font-size: 13px; font-weight: 700; color: #cbd5e1; margin-bottom: 6px; text-transform: uppercase; }
-    #tarjetaMarca .meta { font-size: 13px; color: #94a3b8; }
-    #tarjetaMarca .hora { font-size: 20px; font-weight: 900; color: #34d399; margin-top: 8px; font-family: monospace; }
-
-    .controles-ocultables {
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.25s ease;
-    }
-    body.ui-activa .controles-ocultables {
-      opacity: 1;
-      pointer-events: auto;
-    }
-
-    #barraSuperior {
-      position: fixed;
-      top: max(10px, env(safe-area-inset-top));
-      left: 12px;
-      right: 12px;
-      z-index: 40;
-      background: rgba(15, 23, 42, 0.9);
-      border: 1px solid rgba(71, 85, 105, 0.7);
-      backdrop-filter: blur(10px);
-      border-radius: 16px;
-      padding: 10px 14px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    .brand { display: flex; align-items: center; gap: 10px; }
-    .brand-ico { width: 34px; height: 34px; border-radius: 10px; background: #065f46; display: flex; align-items: center; justify-content: center; font-size: 18px; }
-    .brand-tit { font-size: 14px; font-weight: 800; color: #fff; }
-    .brand-sub { font-size: 11px; color: #94a3b8; }
-    .acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-    .reloj-srv { font-family: monospace; font-size: 15px; font-weight: 900; color: #34d399; background: #022c22; border: 1px solid #059669; padding: 6px 10px; border-radius: 10px; }
-    select, button, input { font-family: inherit; }
-    .ctrl-sel { background: #1e293b; color: #f8fafc; border: 1px solid #475569; border-radius: 10px; padding: 7px 10px; font-size: 12px; font-weight: 700; }
-    .btn { background: #1e293b; color: #e2e8f0; border: 1px solid #475569; border-radius: 10px; padding: 7px 12px; font-size: 12px; font-weight: 800; cursor: pointer; }
-    .btn:active { transform: scale(0.96); }
-    .btn-amber { background: #f59e0b; color: #020617; border-color: #f59e0b; }
-    .btn-green { background: #10b981; color: #022c22; border-color: #10b981; }
-
-    #panelBitacora {
-      position: fixed;
-      top: 78px;
-      right: 12px;
-      bottom: 72px;
-      width: min(310px, 86vw);
-      z-index: 35;
-      background: rgba(15, 23, 42, 0.92);
-      border: 1px solid rgba(71, 85, 105, 0.7);
-      backdrop-filter: blur(10px);
-      border-radius: 16px;
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .stat-box { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 8px; text-align: center; }
-    .stat-num { font-size: 20px; font-weight: 900; color: #34d399; }
-    .stat-lbl { font-size: 10px; color: #94a3b8; font-weight: 700; }
-    .log-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
-    .log-item { background: #0f172a; border: 1px solid #334155; border-left: 3px solid #10b981; border-radius: 10px; padding: 8px 10px; font-size: 11px; }
-    .log-item.tarde { border-left-color: #f97316; }
-    .log-item.salida { border-left-color: #38bdf8; }
-    .log-item b { display: block; color: #fff; font-size: 11.5px; }
-    .log-item span { color: #94a3b8; }
-
-    .modal-bg {
-      position: fixed;
-      inset: 0;
-      z-index: 60;
-      background: rgba(2, 6, 23, 0.86);
-      backdrop-filter: blur(6px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-    }
-    .modal-bg.open { display: flex; }
-    .modal-card {
-      width: 100%;
-      max-width: 470px;
-      max-height: 90dvh;
-      overflow-y: auto;
-      background: #0f172a;
-      border: 1px solid #334155;
-      border-radius: 18px;
-      padding: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      box-shadow: 0 24px 60px rgba(0,0,0,0.8);
-    }
-    .modal-card h3 { font-size: 16px; font-weight: 800; color: #fbbf24; }
-    .field-lbl { font-size: 11px; font-weight: 700; color: #94a3b8; display: block; margin-bottom: 4px; }
-    .field-inp { width: 100%; background: #020617; color: #fff; border: 1px solid #475569; border-radius: 10px; padding: 10px 12px; font-size: 14px; }
-    .diag-box { background: #020617; border: 1px solid #334155; border-radius: 10px; padding: 10px; font-size: 11px; font-family: monospace; color: #cbd5e1; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
-  </style>
-</head>
-<body>
-
-  <div id="visorFull" onclick="activarUiTemporal()">
-    <video id="videoKiosco" autoplay playsinline muted class="espejo"></video>
-  </div>
-
-  <div class="capa-guia">
-    <div id="ovaloCaptura" class="ovalo-captura"></div>
-  </div>
-
-  <div id="pillEstado">Iniciando cámara y escáner...</div>
-
-  <div id="tarjetaMarca">
-    <div id="tmBadge" class="badge-tipo">INGRESO</div>
-    <div id="tmSaludo" class="saludo">¡Hola!</div>
-    <div id="tmNombre" class="nombre-full"></div>
-    <div id="tmMeta" class="meta"></div>
-    <div id="tmHora" class="hora"></div>
-  </div>
-
-  <header id="barraSuperior" class="controles-ocultables" onclick="event.stopPropagation(); reiniciarTemporizadorUi();">
-    <div class="brand">
-      <div class="brand-ico">🎓</div>
-      <div>
-        <div class="brand-tit">Kiosco Biométrico · C.E.M.G. Juan Lindo</div>
-        <div id="subConexion" class="brand-sub">Conectando con servidor...</div>
-      </div>
+  <!-- Tarjetas resumen -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+    <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
+      <div id="afStatIndexados" class="text-2xl font-black text-emerald-400">0</div>
+      <div class="text-xs text-slate-400 font-semibold mt-1">Rostros Indexados (128-D)</div>
     </div>
-    <div class="acciones">
-      <div id="relojServidor" class="reloj-srv">--:--:--</div>
-      <select id="selectModo" class="ctrl-sel">
-        <option value="AUTO">Automático (Ingreso / Salida)</option>
-        <option value="INGRESO">Solo Ingreso</option>
-        <option value="SALIDA">Solo Salida</option>
-      </select>
-      <button type="button" class="btn" onclick="cambiarLente()">📷 Lente</button>
-      <button type="button" class="btn btn-amber" onclick="abrirModalDni()">⌨️ DNI</button>
-      <button type="button" class="btn" onclick="alternarPantallaCompleta()">⛶ Pantalla</button>
-      <button type="button" class="btn" onclick="cargarBase(true)">🔄 Sync</button>
-      <button type="button" class="btn" onclick="abrirModalConfig()">⚙️</button>
+    <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
+      <div id="afStatPendientes" class="text-2xl font-black text-amber-400">0</div>
+      <div class="text-xs text-slate-400 font-semibold mt-1">Fotos por Indexar</div>
     </div>
-  </header>
-
-  <aside id="panelBitacora" class="controles-ocultables" onclick="event.stopPropagation(); reiniciarTemporizadorUi();">
-    <div class="stats-grid">
-      <div class="stat-box">
-        <div id="cntVectores" class="stat-num">0</div>
-        <div class="stat-lbl">Rostros IA Listos</div>
-      </div>
-      <div class="stat-box">
-        <div id="cntMarcas" class="stat-num">0</div>
-        <div class="stat-lbl">Marcas Hoy</div>
-      </div>
+    <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
+      <div id="afStatIngresos" class="text-2xl font-black text-sky-400">0</div>
+      <div class="text-xs text-slate-400 font-semibold mt-1">Ingresos Hoy</div>
     </div>
-    <div style="font-size:11px;font-weight:800;color:#94a3b8;letter-spacing:0.5px;">ÚLTIMOS REGISTROS HOY</div>
-    <div id="listaBitacora" class="log-list">
-      <div style="font-size:12px;color:#64748b;text-align:center;margin-top:20px;">Esperando registros...</div>
-    </div>
-  </aside>
-
-  <div id="modalDni" class="modal-bg" onclick="if(event.target===this)cerrarModales()">
-    <div class="modal-card">
-      <h3>⌨️ Registro Manual por DNI</h3>
-      <div>
-        <label class="field-lbl">Número de Identidad (13 dígitos)</label>
-        <input id="inpDniManual" type="tel" maxlength="15" class="field-inp" placeholder="0501199500000" onkeydown="if(event.key==='Enter')enviarDniManual()">
-      </div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;">
-        <button type="button" class="btn" onclick="cerrarModales()">Cancelar</button>
-        <button type="button" class="btn btn-green" onclick="enviarDniManual()">Registrar Ahora</button>
-      </div>
+    <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
+      <div id="afStatSalidas" class="text-2xl font-black text-indigo-400">0</div>
+      <div class="text-xs text-slate-400 font-semibold mt-1">Salidas Hoy</div>
     </div>
   </div>
 
-  <div id="modalConfig" class="modal-bg" onclick="if(event.target===this)cerrarModales()">
-    <div class="modal-card">
-      <h3>⚙️ Configuración y Diagnóstico · Kiosco v5.4</h3>
-      <div>
-        <label class="field-lbl">URL del Web App (Google Apps Script /exec)</label>
-        <input id="inpGasUrl" type="url" class="field-inp" placeholder="https://script.google.com/macros/s/.../exec">
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-        <div>
-          <label class="field-lbl">Año Lectivo</label>
-          <input id="inpAnio" type="number" class="field-inp" value="2026">
+  <!-- Acciones principales -->
+  <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h3 class="text-sm sm:text-base font-extrabold text-white">Control Biométrico Facial y Carnet QR</h3>
+      <p id="afSubResumen" class="text-xs text-slate-400">Sincronizando base de alumnos...</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <a id="afLinkAbrirKiosco" href="https://dagardatos-prog.github.io/camara/kiosco.html" target="_blank" rel="noopener"
+         class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow">
+        📷 Abrir Kiosco Fullscreen
+      </a>
+      <button type="button" id="afBtnIndexar" onclick="af_indexarPendientesPanel()"
+              class="bg-amber-600 hover:bg-amber-500 text-white px-4 py-2 rounded-xl text-xs font-bold cursor-pointer">
+        🧠 Indexar Fotos Pendientes
+      </button>
+      <button type="button" onclick="af_cargarTodo()"
+              class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-3 py-2 rounded-xl text-xs font-bold cursor-pointer">
+        🔄 Actualizar
+      </button>
+    </div>
+  </div>
+
+  <!-- Configuración de horarios y reglas -->
+  <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-3">
+    <div class="flex items-center justify-between">
+      <h4 class="text-xs sm:text-sm font-extrabold text-amber-300">⚙️ Reglas de Asistencia, Tardanzas y Respaldo</h4>
+      <button type="button" onclick="af_guardarConfigPanel()"
+              class="bg-sky-600 hover:bg-sky-500 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer">
+        💾 Guardar Reglas
+      </button>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+      <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2">
+        <div class="flex items-center justify-between font-bold text-slate-200">
+          <span>Jornada Matutina</span>
+          <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="afHabMat" checked> Tardanza</label>
         </div>
-        <div>
-          <label class="field-lbl">Umbral Facial (0.44–0.66)</label>
-          <input id="inpUmbral" type="number" step="0.02" min="0.44" max="0.66" class="field-inp" value="0.58">
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="text-[11px] text-slate-400">Entrada</label><input type="time" id="afHoraMat" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white"></div>
+          <div><label class="text-[11px] text-slate-400">Tolerancia (min)</label><input type="number" id="afTolMat" min="0" max="60" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white"></div>
         </div>
       </div>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;">
-        <button type="button" class="btn btn-green" onclick="guardarConfigKiosco()">💾 Guardar</button>
-        <button type="button" class="btn btn-amber" onclick="forzarReindexado()">🧠 Re-indexar Fotos</button>
-        <button type="button" class="btn" onclick="cargarBase(true)">🔄 Recargar Base</button>
+
+      <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2">
+        <div class="flex items-center justify-between font-bold text-slate-200">
+          <span>Jornada Vespertina</span>
+          <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="afHabVes" checked> Tardanza</label>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="text-[11px] text-slate-400">Entrada</label><input type="time" id="afHoraVes" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white"></div>
+          <div><label class="text-[11px] text-slate-400">Tolerancia (min)</label><input type="number" id="afTolVes" min="0" max="60" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white"></div>
+        </div>
       </div>
-      <div>
-        <label class="field-lbl">Diagnóstico en Vivo</label>
-        <div id="boxDiagnostico" class="diag-box">Inicializando...</div>
+
+      <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2">
+        <div class="flex items-center justify-between font-bold text-slate-200">
+          <span>Jornada Nocturna</span>
+          <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="afHabNoc" checked> Tardanza</label>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="text-[11px] text-slate-400">Entrada</label><input type="time" id="afHoraNoc" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white"></div>
+          <div><label class="text-[11px] text-slate-400">Tolerancia (min)</label><input type="number" id="afTolNoc" min="0" max="60" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-white"></div>
+        </div>
       </div>
-      <div style="display:flex;justify-content:flex-end;">
-        <button type="button" class="btn" onclick="cerrarModales()">Cerrar</button>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+      <div><label class="text-[11px] text-slate-400">Anti-rebote (min)</label><input type="number" id="afAntiRebote" min="1" max="30" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white"></div>
+      <div><label class="text-[11px] text-slate-400">Estancia mín. salida (min)</label><input type="number" id="afEstanciaMin" min="5" max="300" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white"></div>
+      <div><label class="text-[11px] text-slate-400">Umbral facial</label><input type="number" id="afUmbral" step="0.01" min="0.44" max="0.66" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white"></div>
+      <div><label class="text-[11px] text-slate-400">Hora autocopia Drive</label><input type="time" id="afHoraAutocopia" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-white"></div>
+      <div class="flex flex-col justify-center gap-1 pt-2">
+        <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="afNotifTg" checked> Avisar Telegram</label>
+        <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="afAutocopiaDrive" checked> Autocopia Drive</label>
       </div>
     </div>
   </div>
 
-  <script>
-    const VERSION_KIOSCO = "v5.4 (Tiny + 128D + QR 1:1)";
-    const MODEL_URLS = [
-      "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model",
-      "https://unpkg.com/@vladmandic/face-api@1.7.15/model",
-      "https://cdn.jsdelivr.net/gh/vladmandic/face-api@1.7.15/model"
-    ];
+  <!-- Bitácora diaria -->
+  <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-3">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h4 class="text-xs sm:text-sm font-extrabold text-sky-300">📋 Bitácora Biométrica del Día</h4>
+      <div class="flex flex-wrap items-center gap-2">
+        <input type="date" id="afFechaBitacora" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white">
+        <button type="button" onclick="af_cargarBitacora()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer">Ver Fecha</button>
+        <button type="button" onclick="af_respaldarDriveAhora()" class="bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer">☁️ Respaldar Drive</button>
+      </div>
+    </div>
+    <div class="overflow-x-auto max-h-72">
+      <table class="w-full text-left text-xs border-collapse">
+        <thead class="bg-slate-950 text-slate-400 sticky top-0">
+          <tr>
+            <th class="p-2">Hora</th><th class="p-2">DNI</th><th class="p-2">Alumno</th>
+            <th class="p-2">Curso</th><th class="p-2">Jornada</th><th class="p-2">Movimiento</th><th class="p-2">Método</th>
+          </tr>
+        </thead>
+        <tbody id="afTablaBitacora" class="divide-y divide-slate-800 text-slate-200">
+          <tr><td colspan="7" class="p-4 text-center text-slate-500">Cargando bitácora...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
 
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("gas")) localStorage.setItem("CEMG_GAS_URL", params.get("gas"));
-    if (params.get("anio")) localStorage.setItem("CEMG_KIOSCO_ANIO", params.get("anio"));
+<script>
+  (function () {
+    const AF_MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model";
+    let afBaseAlumnos = [];
+    let afModelosListos = false;
 
-    let GAS_URL = (params.get("gas") || localStorage.getItem("CEMG_GAS_URL") || "").trim();
-    let ANIO_ACTIVO = parseInt(params.get("anio") || localStorage.getItem("CEMG_KIOSCO_ANIO") || new Date().getFullYear(), 10);
-
-    let UMBRAL_DISTANCIA = parseFloat(localStorage.getItem("CEMG_KIOSCO_UMBRAL") || "0.58");
-    if (isNaN(UMBRAL_DISTANCIA) || UMBRAL_DISTANCIA < 0.44 || UMBRAL_DISTANCIA > 0.68) {
-      UMBRAL_DISTANCIA = 0.58;
-      localStorage.setItem("CEMG_KIOSCO_UMBRAL", "0.58");
+    function afToast_(msg, tipo) {
+      const el = document.getElementById("afToast");
+      if (!el) return;
+      el.textContent = msg;
+      el.className = "rounded-xl border px-4 py-2.5 text-xs font-bold " + (
+        tipo === "err" ? "bg-rose-950/90 border-rose-500 text-rose-200" :
+        tipo === "warn" ? "bg-amber-950/90 border-amber-500 text-amber-200" :
+        "bg-emerald-950/90 border-emerald-500 text-emerald-200"
+      );
+      el.classList.remove("hidden");
+      clearTimeout(el._t);
+      el._t = setTimeout(function () { el.classList.add("hidden"); }, 4500);
     }
 
-    const videoEl = document.getElementById("videoKiosco");
-    const ovaloEl = document.getElementById("ovaloCaptura");
-    const pillEl = document.getElementById("pillEstado");
-    const tarjetaEl = document.getElementById("tarjetaMarca");
+    function af_pintarConfig(c) {
+      if (!c) return;
+      document.getElementById("afHoraMat").value = c.horaEntradaMat || "07:00";
+      document.getElementById("afTolMat").value = c.tolMat ?? 10;
+      document.getElementById("afHabMat").checked = c.habilitarTardeMat !== false;
+      document.getElementById("afHoraVes").value = c.horaEntradaVes || "13:00";
+      document.getElementById("afTolVes").value = c.tolVes ?? 10;
+      document.getElementById("afHabVes").checked = c.habilitarTardeVes !== false;
+      document.getElementById("afHoraNoc").value = c.horaEntradaNoc || "18:00";
+      document.getElementById("afTolNoc").value = c.tolNoc ?? 10;
+      document.getElementById("afHabNoc").checked = c.habilitarTardeNoc !== false;
+      document.getElementById("afAntiRebote").value = c.minutosAntiRebote ?? 2;
+      document.getElementById("afEstanciaMin").value = c.minutosEstanciaMinimaSalida ?? 30;
+      document.getElementById("afUmbral").value = c.umbralDistancia ?? 0.58;
+      document.getElementById("afHoraAutocopia").value = c.horaAutocopia || "18:30";
+      document.getElementById("afNotifTg").checked = c.notificarTelegram !== false;
+      document.getElementById("afAutocopiaDrive").checked = c.autocopiaDrive !== false;
+    }
 
-    let streamActivo = null;
-    let facingMode = "user";
-    let iaLista = false;
-    let ssdCargado = false;
-    let modeloBaseUrl = MODEL_URLS[0];
-    let backendTf = "cargando";
-    let qrListo = false;
-    let detectorNativoQr = null;
-    let lectorZxing = null;
-    let indexandoAhora = false;
-    let procesandoMarca = false;
-    let uiTimer = null;
-    let tarjetaTimer = null;
+    window.af_cargarTodo = function () {
+      const fInput = document.getElementById("afFechaBitacora");
+      if (fInput && !fInput.value) {
+        const d = new Date();
+        fInput.value = d.toISOString().slice(0, 10);
+      }
 
-    let offsetRelojMs = 0;
-    let alumnosBase = [];
-    let alumnosConVector = [];
-    let pendientesIndexar = [];
-    let mapaPorDni = {};
-    let bitacoraHoy = [];
-    let cooldownLocal = {};
-    let ultimoCandidato = { dni: "", cuenta: 0, ts: 0 };
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (!res || (!res.ok && res.status !== "success")) {
+            afToast_((res && res.message) || "No se pudo cargar la base biométrica.", "err");
+            return;
+          }
+          afBaseAlumnos = res.alumnos || res.registros || [];
+          const indexados = afBaseAlumnos.filter(function (a) { return a.tieneVector128; }).length;
+          const pendientes = afBaseAlumnos.filter(function (a) { return !a.tieneVector128 && a.tieneFoto; }).length;
 
-    const diag = {
-      camara: "pendiente",
-      ia: "cargando pesos...",
-      qr: "iniciando...",
-      ultimaDeteccion: "-",
-      ultimoQrCrudo: "-",
-      ultimoErrorApi: "ninguno",
-      ultimaFotoError: "ninguno",
-      detalleIndexado: "-",
-      transporte: "-"
+          document.getElementById("afStatIndexados").textContent = String(indexados);
+          document.getElementById("afStatPendientes").textContent = String(pendientes);
+          document.getElementById("afStatIngresos").textContent = String(res.ingresosHoy || 0);
+          document.getElementById("afStatSalidas").textContent = String(res.salidasHoy || 0);
+          document.getElementById("afSubResumen").textContent = afBaseAlumnos.length + " alumnos activos · Año " + (res.anio || "");
+
+          if (res.kioscoUrl) {
+            document.getElementById("afLinkAbrirKiosco").href = res.kioscoUrl;
+          }
+          af_pintarConfig(res.config);
+          window.af_cargarBitacora();
+        })
+        .withFailureHandler(function (err) {
+          afToast_("Error de servidor: " + err.message, "err");
+        })
+        .af_obtenerBaseBiometrica();
     };
 
-    function actualizarDiagnostico() {
-      const box = document.getElementById("boxDiagnostico");
-      if (!box) return;
-      box.textContent = [
-        "Versión: " + VERSION_KIOSCO,
-        "GAS URL: " + (GAS_URL || "NO CONFIGURADA"),
-        "Transporte: " + diag.transporte,
-        "Cámara: " + diag.camara,
-        "Motor Facial (" + backendTf + "): " + diag.ia,
-        "Motor QR: " + diag.qr,
-        "Alumnos activos: " + alumnosBase.length,
-        "Vectores IA listos (v5): " + alumnosConVector.length,
-        "Fotos pendientes: " + pendientesIndexar.length,
-        "Indexado: " + diag.detalleIndexado,
-        "Última detección: " + diag.ultimaDeteccion,
-        "Último QR crudo: " + diag.ultimoQrCrudo,
-        "Último error API: " + diag.ultimoErrorApi,
-        "Último error fotoDrive: " + diag.ultimaFotoError
-      ].join("\n");
-    }
+    window.af_guardarConfigPanel = function () {
+      const cfg = {
+        horaEntradaMat: document.getElementById("afHoraMat").value,
+        tolMat: parseInt(document.getElementById("afTolMat").value, 10) || 0,
+        habilitarTardeMat: document.getElementById("afHabMat").checked,
+        horaEntradaVes: document.getElementById("afHoraVes").value,
+        tolVes: parseInt(document.getElementById("afTolVes").value, 10) || 0,
+        habilitarTardeVes: document.getElementById("afHabVes").checked,
+        horaEntradaNoc: document.getElementById("afHoraNoc").value,
+        tolNoc: parseInt(document.getElementById("afTolNoc").value, 10) || 0,
+        habilitarTardeNoc: document.getElementById("afHabNoc").checked,
+        minutosAntiRebote: parseInt(document.getElementById("afAntiRebote").value, 10) || 2,
+        minutosEstanciaMinimaSalida: parseInt(document.getElementById("afEstanciaMin").value, 10) || 30,
+        umbralDistancia: parseFloat(document.getElementById("afUmbral").value) || 0.58,
+        horaAutocopia: document.getElementById("afHoraAutocopia").value || "18:30",
+        notificarTelegram: document.getElementById("afNotifTg").checked,
+        autocopiaDrive: document.getElementById("afAutocopiaDrive").checked
+      };
+      google.script.run
+        .withSuccessHandler(function () { afToast_("✅ Reglas biométricas guardadas.", "ok"); })
+        .withFailureHandler(function (e) { afToast_("Error: " + e.message, "err"); })
+        .af_guardarConfigBiometrica(cfg);
+    };
 
-    function setPill(texto, tipo) {
-      pillEl.textContent = texto;
-      pillEl.className = tipo ? tipo : "";
-    }
-
-    function setOvalo(clase) {
-      ovaloEl.className = "ovalo-captura" + (clase ? (" " + clase) : "");
-    }
-
-    function activarUiTemporal() {
-      document.body.classList.add("ui-activa");
-      reiniciarTemporizadorUi();
-    }
-
-    function reiniciarTemporizadorUi() {
-      clearTimeout(uiTimer);
-      if (document.querySelector(".modal-bg.open")) return;
-      uiTimer = setTimeout(function() {
-        document.body.classList.remove("ui-activa");
-      }, 10000);
-    }
-
-    function alternarPantallaCompleta() {
-      try {
-        if (!document.fullscreenElement) document.documentElement.requestFullscreen();
-        else document.exitFullscreen();
-      } catch (e) {}
-    }
-
-    function abrirModalDni() {
-      clearTimeout(uiTimer);
-      document.getElementById("modalDni").classList.add("open");
-      setTimeout(() => document.getElementById("inpDniManual").focus(), 100);
-    }
-
-    function abrirModalConfig() {
-      clearTimeout(uiTimer);
-      document.getElementById("inpGasUrl").value = GAS_URL;
-      document.getElementById("inpAnio").value = ANIO_ACTIVO;
-      document.getElementById("inpUmbral").value = UMBRAL_DISTANCIA;
-      actualizarDiagnostico();
-      document.getElementById("modalConfig").classList.add("open");
-    }
-
-    function cerrarModales() {
-      document.querySelectorAll(".modal-bg").forEach(m => m.classList.remove("open"));
-      reiniciarTemporizadorUi();
-    }
-
-    function guardarConfigKiosco() {
-      const nuevaUrl = document.getElementById("inpGasUrl").value.trim();
-      const nuevoAnio = parseInt(document.getElementById("inpAnio").value, 10);
-      const nuevoUmbral = parseFloat(document.getElementById("inpUmbral").value);
-      if (nuevaUrl) {
-        GAS_URL = nuevaUrl;
-        localStorage.setItem("CEMG_GAS_URL", GAS_URL);
-      }
-      if (!isNaN(nuevoAnio) && nuevoAnio >= 2020) {
-        ANIO_ACTIVO = nuevoAnio;
-        localStorage.setItem("CEMG_KIOSCO_ANIO", String(ANIO_ACTIVO));
-      }
-      if (!isNaN(nuevoUmbral) && nuevoUmbral >= 0.44 && nuevoUmbral <= 0.68) {
-        UMBRAL_DISTANCIA = nuevoUmbral;
-        localStorage.setItem("CEMG_KIOSCO_UMBRAL", String(UMBRAL_DISTANCIA));
-      }
-      cerrarModales();
-      cargarBase(true);
-    }
-
-    /* ================= COMUNICACIÓN GAS (FETCH + JSONP) ================= */
-    function llamarGasJsonp(url) {
-      return new Promise((resolve, reject) => {
-        const cbName = "__kioscoCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
-        const script = document.createElement("script");
-        let terminado = false;
-        const timer = setTimeout(() => {
-          if (terminado) return;
-          terminado = true;
-          limpiar();
-          reject(new Error("Tiempo de espera agotado (JSONP)"));
-        }, 25000);
-
-        function limpiar() {
-          clearTimeout(timer);
-          try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
-          if (script.parentNode) script.parentNode.removeChild(script);
-        }
-
-        window[cbName] = function(data) {
-          if (terminado) return;
-          terminado = true;
-          limpiar();
-          resolve(data);
-        };
-
-        script.onerror = function() {
-          if (terminado) return;
-          terminado = true;
-          limpiar();
-          reject(new Error("Error de red al conectar con Apps Script"));
-        };
-
-        const sep = url.indexOf("?") === -1 ? "?" : "&";
-        script.src = url + sep + "callback=" + encodeURIComponent(cbName);
-        document.head.appendChild(script);
-      });
-    }
-
-    async function llamarGas(op, extraParams) {
-      if (!GAS_URL) throw new Error("Falta URL de Google Apps Script en ⚙️");
-      const urlObj = new URL(GAS_URL);
-      urlObj.searchParams.set("api", "kiosco");
-      urlObj.searchParams.set("op", op);
-      urlObj.searchParams.set("anio", String(ANIO_ACTIVO));
-      urlObj.searchParams.set("_t", String(Date.now()));
-      if (extraParams) {
-        Object.keys(extraParams).forEach(k => {
-          if (extraParams[k] !== undefined && extraParams[k] !== null) {
-            urlObj.searchParams.set(k, String(extraParams[k]));
+    window.af_cargarBitacora = function () {
+      const fecha = document.getElementById("afFechaBitacora").value;
+      google.script.run
+        .withSuccessHandler(function (res) {
+          const tbody = document.getElementById("afTablaBitacora");
+          const regs = (res && res.registros) || [];
+          if (!regs.length) {
+            tbody.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-slate-500">Sin registros en esta fecha.</td></tr>';
+            return;
           }
-        });
-      }
-      const fullUrl = urlObj.toString();
+          tbody.innerHTML = regs.map(function (r) {
+            const badge = r.estado === "TARDE"
+              ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">INGRESO · TARDE</span>'
+              : (r.tipo === "SALIDA"
+                ? '<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 font-bold">SALIDA</span>'
+                : '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">INGRESO · PUNTUAL</span>');
+            return "<tr>" +
+              "<td class='p-2 font-mono'>" + r.hora + "</td>" +
+              "<td class='p-2 font-mono'>" + r.dni + "</td>" +
+              "<td class='p-2 font-bold'>" + r.nombre + "</td>" +
+              "<td class='p-2'>" + r.curso + (r.seccion ? " (" + r.seccion + ")" : "") + "</td>" +
+              "<td class='p-2'>" + r.jornada + "</td>" +
+              "<td class='p-2'>" + badge + "</td>" +
+              "<td class='p-2 text-slate-400'>" + r.metodo + "</td>" +
+              "</tr>";
+          }).join("");
+        })
+        .af_obtenerBitacoraDia(fecha);
+    };
 
-      try {
-        const resp = await fetch(fullUrl, { method: "GET", redirect: "follow" });
-        const txt = await resp.text();
-        if (txt && txt.trim().startsWith("{")) {
-          diag.transporte = "fetch";
-          return JSON.parse(txt);
-        }
-        throw new Error("Respuesta no JSON");
-      } catch (errFetch) {
-        diag.transporte = "jsonp";
-        return await llamarGasJsonp(fullUrl);
-      }
-    }
-
-    function primerNombreTitulo(nombreCompleto) {
-      const limpio = String(nombreCompleto || "").trim().replace(/\s+/g, " ").split(" ")[0] || "Estudiante";
-      return limpio.charAt(0).toUpperCase() + limpio.slice(1).toLowerCase();
-    }
-
-    function hablar(texto) {
-      try {
-        if (!("speechSynthesis" in window)) return;
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(texto);
-        u.lang = "es-MX";
-        u.rate = 1.02;
-        const voces = window.speechSynthesis.getVoices();
-        const vozEs = voces.find(v => /es[-_](HN|MX|419|ES|US)/i.test(v.lang));
-        if (vozEs) u.voice = vozEs;
-        window.speechSynthesis.speak(u);
-      } catch (e) {}
-    }
-
-    setInterval(function() {
-      const el = document.getElementById("relojServidor");
-      if (!el) return;
-      const d = new Date(Date.now() + offsetRelojMs);
-      el.textContent = String(d.getHours()).padStart(2, "0") + ":" +
-        String(d.getMinutes()).padStart(2, "0") + ":" +
-        String(d.getSeconds()).padStart(2, "0");
-    }, 500);
-
-    function vectorToB64(float32) {
-      const i16 = new Int16Array(128);
-      for (let i = 0; i < 128; i++) {
-        const v = Math.round(float32[i] * 10000);
-        i16[i] = Math.max(-32767, Math.min(32767, v));
-      }
-      const bytes = new Uint8Array(i16.buffer);
-      let bin = "";
-      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-      return JSON.stringify({
-        v: 5,
-        b: btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
-      });
-    }
-
-    function parsearVectorV5(raw) {
-      try {
-        if (!raw) return null;
-        const obj = (typeof raw === "string") ? JSON.parse(raw) : raw;
-        if (!obj || obj.v !== 5 || !obj.b) return null;
-        let b64 = obj.b.replace(/-/g, "+").replace(/_/g, "/");
-        while (b64.length % 4) b64 += "=";
-        const bin = atob(b64);
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        const i16 = new Int16Array(bytes.buffer);
-        if (i16.length !== 128) return null;
-        const f32 = new Float32Array(128);
-        for (let i = 0; i < 128; i++) f32[i] = i16[i] / 10000;
-        return f32;
-      } catch (e) {
-        return null;
-      }
-    }
-
-    function esNoFaceParaFoto(raw, fotoUrl) {
-      try {
-        if (!raw) return false;
-        const obj = (typeof raw === "string") ? JSON.parse(raw) : raw;
-        return Boolean(obj && obj.v === 5 && obj.err === "NO_FACE" && (!obj.url || obj.url === fotoUrl));
-      } catch (e) {
-        return false;
-      }
-    }
-
-    function distanciaEuclidiana(a, b) {
-      let sum = 0;
-      for (let i = 0; i < 128; i++) {
-        const d = a[i] - b[i];
-        sum += d * d;
-      }
-      return Math.sqrt(sum);
-    }
-
-    function normalizarDni(d) {
-      return String(d || "").replace(/[^0-9]/g, "");
-    }
-
-    function indexarDniEnMapa(alu) {
-      const d = normalizarDni(alu.dni);
-      if (!d) return;
-      mapaPorDni[d] = alu;
-      mapaPorDni[d.padStart(13, "0")] = alu;
-      const sinCeros = d.replace(/^0+/, "");
-      if (sinCeros) mapaPorDni[sinCeros] = alu;
-    }
-
-    async function cargarBase(forzar) {
-      try {
-        document.getElementById("subConexion").textContent = "Sincronizando base de datos...";
-        const res = await llamarGas("base", { fresh: forzar ? "1" : "0" });
-        if (!res || res.status !== "success") {
-          throw new Error((res && res.message) || "Respuesta inválida");
-        }
-
-        diag.ultimoErrorApi = "ninguno";
-        if (res.servidorEpochMs) offsetRelojMs = Number(res.servidorEpochMs) - Date.now();
-        if (res.anio) ANIO_ACTIVO = res.anio;
-
-        alumnosBase = Array.isArray(res.alumnos) ? res.alumnos : [];
-        alumnosConVector = [];
-        pendientesIndexar = [];
-        mapaPorDni = {};
-
-        for (let i = 0; i < alumnosBase.length; i++) {
-          const a = alumnosBase[i];
-          indexarDniEnMapa(a);
-          const vec = parsearVectorV5(a.vectorFacial);
-          if (vec) {
-            alumnosConVector.push({
-              dni: normalizarDni(a.dni),
-              nombre: a.nombre || "",
-              primerNombre: primerNombreTitulo(a.nombre || ""),
-              curso: a.curso || "",
-              seccion: a.seccion || "",
-              jornada: a.jornada || "",
-              vec: vec
-            });
-          } else if (a.fotoUrl && !esNoFaceParaFoto(a.vectorFacial, a.fotoUrl)) {
-            pendientesIndexar.push(a);
+    window.af_respaldarDriveAhora = function () {
+      const fecha = document.getElementById("afFechaBitacora").value;
+      google.script.run
+        .withSuccessHandler(function (res) {
+          if (res && (res.ok || res.status === "success")) {
+            afToast_("✅ Respaldo creado en Drive (" + res.total + " marcas).", "ok");
+          } else {
+            afToast_("Error al respaldar en Drive.", "err");
           }
-        }
+        })
+        .af_respaldarAsistenciaDrive(fecha);
+    };
 
-        bitacoraHoy = Array.isArray(res.bitacoraHoy) ? res.bitacoraHoy : [];
-        renderizarContadoresYBitacora();
-
-        document.getElementById("subConexion").textContent =
-          "Conectado · Año " + ANIO_ACTIVO + " · " + alumnosConVector.length + " rostros listos";
-
-        actualizarDiagnostico();
-        if (iaLista && pendientesIndexar.length > 0 && !indexandoAhora) {
-          indexarPendientesEnSegundoPlano();
-        }
-      } catch (err) {
-        diag.ultimoErrorApi = err.message;
-        document.getElementById("subConexion").textContent = "Sin conexión: " + err.message;
-        setPill("⚠️ " + err.message, "err");
-        actualizarDiagnostico();
-      }
-    }
-
-    function renderizarContadoresYBitacora() {
-      document.getElementById("cntVectores").textContent = String(alumnosConVector.length);
-      document.getElementById("cntMarcas").textContent = String(bitacoraHoy.length);
-
-      const lista = document.getElementById("listaBitacora");
-      if (!bitacoraHoy.length) {
-        lista.innerHTML = '<div style="font-size:12px;color:#64748b;text-align:center;margin-top:20px;">Esperando registros...</div>';
+    window.af_indexarPendientesPanel = async function () {
+      const pendientes = afBaseAlumnos.filter(function (a) { return !a.tieneVector128 && a.tieneFoto; });
+      if (!pendientes.length) {
+        afToast_("✅ Todos los alumnos con foto ya están indexados en 128-D.", "ok");
         return;
       }
-
-      const recientes = bitacoraHoy.slice(-18).reverse();
-      lista.innerHTML = recientes.map(it => {
-        const tipo = String(it.estado || it.tipo || "INGRESO").toUpperCase();
-        const cls = tipo.indexOf("SALIDA") !== -1 ? "salida" : (tipo.indexOf("TARDE") !== -1 ? "tarde" : "");
-        const hora = it.horaSalida || it.horaIngreso || it.hora || "";
-        return '<div class="log-item ' + cls + '">' +
-          '<b>' + (it.nombre || it.dni) + '</b>' +
-          '<span>' + (it.curso || "") + ' · ' + tipo + ' · ' + hora + '</span>' +
-          '</div>';
-      }).join("");
-    }
-
-    /* ================= CÁMARA FLUIDA ================= */
-    async function encenderCamara() {
+      const btn = document.getElementById("afBtnIndexar");
+      btn.disabled = true;
       try {
-        if (streamActivo) streamActivo.getTracks().forEach(t => t.stop());
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: facingMode,
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-            frameRate: { ideal: 30 }
-          },
-          audio: false
-        });
-        streamActivo = stream;
-        videoEl.srcObject = stream;
-        videoEl.classList.toggle("espejo", facingMode === "user");
-        await videoEl.play();
-        diag.camara = videoEl.videoWidth + "x" + videoEl.videoHeight + " (" + facingMode + ")";
-        actualizarDiagnostico();
-        setPill(iaLista ? "Listo · Acerque su rostro o muestre su Carnet QR" : "QR activo · Cargando IA facial...", iaLista ? "ok" : "");
-      } catch (err) {
-        diag.camara = "ERROR: " + err.message;
-        setPill("❌ Sin acceso a cámara: " + err.message, "err");
-        actualizarDiagnostico();
-      }
-    }
-
-    function cambiarLente() {
-      facingMode = (facingMode === "user") ? "environment" : "user";
-      encenderCamara();
-    }
-
-    /* ================= QR 1:1 SIN REDUCCIÓN DE PÍXELES ================= */
-    function inicializarQr() {
-      try {
-        if ("BarcodeDetector" in window) detectorNativoQr = new BarcodeDetector({ formats: ["qr_code"] });
-      } catch (e) { detectorNativoQr = null; }
-
-      try {
-        if (typeof ZXing !== "undefined" && ZXing.BrowserQRCodeReader) {
-          lectorZxing = new ZXing.BrowserQRCodeReader();
+        if (!afModelosListos) {
+          afToast_("Cargando modelos IA 128-D...", "warn");
+          await faceapi.nets.tinyFaceDetector.loadFromUri(AF_MODEL_URL);
+          await faceapi.nets.ssdMobilenetv1.loadFromUri(AF_MODEL_URL);
+          await faceapi.nets.faceLandmark68Net.loadFromUri(AF_MODEL_URL);
+          await faceapi.nets.faceRecognitionNet.loadFromUri(AF_MODEL_URL);
+          afModelosListos = true;
         }
-      } catch (e) { lectorZxing = null; }
+        let okCount = 0;
+        for (let i = 0; i < pendientes.length; i++) {
+          const alu = pendientes[i];
+          btn.textContent = "Indexando " + (i + 1) + "/" + pendientes.length + "...";
+          const fotoRes = await new Promise(function (resolve) {
+            google.script.run.withSuccessHandler(resolve).withFailureHandler(function () { resolve(null); })
+              .af_obtenerFotoDriveParaIndexado(alu.dni, alu.fotoUrl);
+          });
+          const dataUrl = fotoRes && (fotoRes.base64 || fotoRes.dataUrl);
+          if (!dataUrl) continue;
 
-      qrListo = true;
-      diag.qr = [
-        detectorNativoQr ? "BarcodeDetector" : null,
-        typeof jsQR === "function" ? "jsQR" : null,
-        lectorZxing ? "ZXing" : null
-      ].filter(Boolean).join(" + ") || "No disponible";
-      actualizarDiagnostico();
-    }
+          const img = await new Promise(function (resolve, reject) {
+            const im = new Image();
+            im.onload = function () { resolve(im); };
+            im.onerror = reject;
+            im.src = dataUrl;
+          });
 
-    function extraerDniDeTextoQr(texto) {
-      const raw = String(texto || "").trim();
-      if (!raw) return "";
-      try {
-        if (raw.indexOf("http") === 0) {
-          const u = new URL(raw);
-          const p = u.searchParams.get("dni");
-          if (p) return normalizarDni(p);
-        }
-      } catch (e) {}
-      const mParam = raw.match(/[?&]dni=([0-9\-]+)/i);
-      if (mParam && mParam[1]) return normalizarDni(mParam[1]);
-      const m13 = raw.match(/(\d{4}-?\d{4}-?\d{5})/);
-      if (m13 && m13[1]) return normalizarDni(m13[1]);
-      const soloDig = normalizarDni(raw);
-      return (soloDig.length >= 8 && soloDig.length <= 15) ? soloDig : "";
-    }
-
-    function estirarContrasteImgData(imgData) {
-      const d = imgData.data;
-      let minL = 255, maxL = 0;
-      for (let i = 0; i < d.length; i += 12) {
-        const lum = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
-        if (lum < minL) minL = lum;
-        if (lum > maxL) maxL = lum;
-      }
-      const rango = Math.max(20, maxL - minL);
-      const factor = 255 / rango;
-      for (let i = 0; i < d.length; i += 4) {
-        const lum = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
-        let v = (lum - minL) * factor;
-        if (v < 0) v = 0;
-        else if (v > 255) v = 255;
-        d[i] = d[i + 1] = d[i + 2] = v;
-      }
-      return imgData;
-    }
-
-    const canvasQr = document.createElement("canvas");
-    const ctxQr = canvasQr.getContext("2d", { willReadFrequently: true });
-    let pasoQrIdx = 0;
-
-    async function bucleQr() {
-      if (qrListo && !procesandoMarca && videoEl.readyState >= 2 && videoEl.videoWidth > 0) {
-        const vw = videoEl.videoWidth;
-        const vh = videoEl.videoHeight;
-        pasoQrIdx = (pasoQrIdx + 1) % 4;
-
-        try {
-          let textoQr = "";
-
-          if (pasoQrIdx === 0) {
-            // Pasada 1: recorte central 1:1 nativo (480x420 máx) SIN bajar resolución
-            const cw = Math.min(vw, 480);
-            const ch = Math.min(vh, 420);
-            const sx = Math.round((vw - cw) / 2);
-            const sy = Math.round((vh - ch) / 2);
-            canvasQr.width = cw;
-            canvasQr.height = ch;
-            ctxQr.drawImage(videoEl, sx, sy, cw, ch, 0, 0, cw, ch);
-
-            if (detectorNativoQr) {
-              try {
-                const dets = await detectorNativoQr.detect(canvasQr);
-                if (dets && dets.length && dets[0].rawValue) textoQr = dets[0].rawValue;
-              } catch (e) {}
-            }
-            if (!textoQr && typeof jsQR === "function") {
-              const id1 = ctxQr.getImageData(0, 0, cw, ch);
-              const c1 = jsQR(id1.data, cw, ch, { inversionAttempts: "attemptBoth" });
-              if (c1 && c1.data) textoQr = c1.data;
-            }
-          } else if (pasoQrIdx === 1) {
-            // Pasada 2: zoom 1.5x al centro (320x320 -> 480x480) + estiramiento contraste en píxeles
-            const cw = Math.min(vw, 320);
-            const ch = Math.min(vh, 320);
-            const sx = Math.round((vw - cw) / 2);
-            const sy = Math.round((vh - ch) / 2);
-            canvasQr.width = 480;
-            canvasQr.height = 480;
-            ctxQr.drawImage(videoEl, sx, sy, cw, ch, 0, 0, 480, 480);
-
-            const id2 = estirarContrasteImgData(ctxQr.getImageData(0, 0, 480, 480));
-            ctxQr.putImageData(id2, 0, 0);
-            if (typeof jsQR === "function") {
-              const c2 = jsQR(id2.data, 480, 480, { inversionAttempts: "attemptBoth" });
-              if (c2 && c2.data) textoQr = c2.data;
-            }
-            if (!textoQr && lectorZxing) {
-              try {
-                const rz = lectorZxing.decodeFromCanvas(canvasQr);
-                if (rz) textoQr = (typeof rz.getText === "function") ? rz.getText() : (rz.text || "");
-              } catch (e) {}
-            }
-          } else if (pasoQrIdx === 2) {
-            // Pasada 3: cuadro completo a 640px con jsQR + ZXing
-            const esc = Math.min(1, 640 / Math.max(vw, vh));
-            canvasQr.width = Math.round(vw * esc);
-            canvasQr.height = Math.round(vh * esc);
-            ctxQr.drawImage(videoEl, 0, 0, canvasQr.width, canvasQr.height);
-            if (typeof jsQR === "function") {
-              const id3 = ctxQr.getImageData(0, 0, canvasQr.width, canvasQr.height);
-              const c3 = jsQR(id3.data, canvasQr.width, canvasQr.height, { inversionAttempts: "attemptBoth" });
-              if (c3 && c3.data) textoQr = c3.data;
-            }
-            if (!textoQr && lectorZxing) {
-              try {
-                const rz2 = lectorZxing.decodeFromCanvas(canvasQr);
-                if (rz2) textoQr = (typeof rz2.getText === "function") ? rz2.getText() : (rz2.text || "");
-              } catch (e) {}
-            }
-          } else {
-            // Pasada 4: recorte central 1:1 espejado (por si el driver de cámara invierte el video)
-            const cw = Math.min(vw, 440);
-            const ch = Math.min(vh, 400);
-            const sx = Math.round((vw - cw) / 2);
-            const sy = Math.round((vh - ch) / 2);
-            canvasQr.width = cw;
-            canvasQr.height = ch;
-            ctxQr.save();
-            ctxQr.translate(cw, 0);
-            ctxQr.scale(-1, 1);
-            ctxQr.drawImage(videoEl, sx, sy, cw, ch, 0, 0, cw, ch);
-            ctxQr.restore();
-            if (typeof jsQR === "function") {
-              const id4 = ctxQr.getImageData(0, 0, cw, ch);
-              const c4 = jsQR(id4.data, cw, ch, { inversionAttempts: "attemptBoth" });
-              if (c4 && c4.data) textoQr = c4.data;
-            }
-          }
-
-          if (textoQr) {
-            diag.ultimoQrCrudo = textoQr.slice(0, 80);
-            const dniQr = extraerDniDeTextoQr(textoQr);
-            diag.ultimaDeteccion = "QR DNI: " + (dniQr || "sin DNI");
-            actualizarDiagnostico();
-            if (dniQr) {
-              setPill("📷 Carnet QR leído: " + dniQr, "ok");
-              await registrarMarca(dniQr, "CARNET_QR");
-            } else {
-              setPill("⚠️ QR leído sin DNI válido", "warn");
-            }
-          }
-        } catch (e) {}
-      }
-      setTimeout(bucleQr, 150);
-    }
-
-    /* ================= MOTOR FACIAL LIGERO (TINY + 128D) ================= */
-    async function cargarPesosFaceApi() {
-      if (typeof faceapi === "undefined") {
-        throw new Error("Librería face-api no cargó del CDN");
-      }
-      let ultimoErr = null;
-      for (let i = 0; i < MODEL_URLS.length; i++) {
-        const base = MODEL_URLS[i];
-        try {
-          diag.ia = "descargando modelos (" + (i + 1) + "/" + MODEL_URLS.length + ")...";
-          actualizarDiagnostico();
-          await Promise.all([
-            faceapi.nets.tinyFaceDetector.loadFromUri(base),
-            faceapi.nets.faceLandmark68Net.loadFromUri(base),
-            faceapi.nets.faceRecognitionNet.loadFromUri(base)
-          ]);
-          modeloBaseUrl = base;
-
-          const dummy = document.createElement("canvas");
-          dummy.width = 96;
-          dummy.height = 96;
-          try {
-            await Promise.race([
-              faceapi.detectSingleFace(dummy, new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.5 })),
-              new Promise((_, rej) => setTimeout(() => rej(new Error("WebGL timeout")), 3000))
-            ]);
-            backendTf = (faceapi.tf && faceapi.tf.getBackend) ? faceapi.tf.getBackend() : "webgl";
-          } catch (eWarm) {
-            if (faceapi.tf && faceapi.tf.setBackend) {
-              await faceapi.tf.setBackend("cpu");
-              await faceapi.tf.ready();
-              backendTf = "cpu";
-            }
-          }
-          iaLista = true;
-          diag.ia = "lista (" + alumnosConVector.length + " vectores)";
-          actualizarDiagnostico();
-          setPill("Listo · Acerque su rostro al óvalo o muestre su Carnet QR", "ok");
-          if (pendientesIndexar.length > 0 && !indexandoAhora) {
-            indexarPendientesEnSegundoPlano();
-          }
-          return;
-        } catch (err) {
-          ultimoErr = err;
-        }
-      }
-      throw ultimoErr || new Error("No se pudieron descargar los modelos IA");
-    }
-
-    function buscarMejorCoincidencia(descriptor) {
-      let mejor = null;
-      let mejorDist = 999;
-      let segundaDist = 999;
-      for (let i = 0; i < alumnosConVector.length; i++) {
-        const alu = alumnosConVector[i];
-        const dist = distanciaEuclidiana(descriptor, alu.vec);
-        if (dist < mejorDist) {
-          segundaDist = mejorDist;
-          mejorDist = dist;
-          mejor = alu;
-        } else if (dist < segundaDist) {
-          segundaDist = dist;
-        }
-      }
-      return { mejor, mejorDist, segundaDist };
-    }
-
-    function normalizarBrilloCanvas(ctx, w, h) {
-      const imgData = ctx.getImageData(0, 0, w, h);
-      const d = imgData.data;
-      let suma = 0, muestras = 0;
-      for (let i = 0; i < d.length; i += 32) {
-        suma += (d[i] + d[i + 1] + d[i + 2]) / 3;
-        muestras++;
-      }
-      const media = muestras ? (suma / muestras) : 128;
-      if (media < 70) {
-        const mult = Math.min(2.6, 105 / Math.max(16, media));
-        for (let i = 0; i < d.length; i += 4) {
-          d[i] = Math.min(255, d[i] * mult);
-          d[i + 1] = Math.min(255, d[i + 1] * mult);
-          d[i + 2] = Math.min(255, d[i + 2] * mult);
-        }
-        ctx.putImageData(imgData, 0, 0);
-      }
-      return media;
-    }
-
-    const canvasFace = document.createElement("canvas");
-    const ctxFace = canvasFace.getContext("2d", { willReadFrequently: true });
-    const canvasFaceEsp = document.createElement("canvas");
-    const ctxFaceEsp = canvasFaceEsp.getContext("2d");
-
-    async function bucleFacial() {
-      if (iaLista && !procesandoMarca && !indexandoAhora && videoEl.readyState >= 2 && videoEl.videoWidth > 0) {
-        try {
-          const vw = videoEl.videoWidth;
-          const vh = videoEl.videoHeight;
-          const esc = Math.min(1, 360 / Math.max(vw, vh));
-          canvasFace.width = Math.round(vw * esc);
-          canvasFace.height = Math.round(vh * esc);
-          ctxFace.drawImage(videoEl, 0, 0, canvasFace.width, canvasFace.height);
-          const luma = normalizarBrilloCanvas(ctxFace, canvasFace.width, canvasFace.height);
-
-          const optsTiny = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.28 });
-          const det = await faceapi
-            .detectSingleFace(canvasFace, optsTiny)
-            .withFaceLandmarks()
-            .withFaceDescriptor();
-
+          let det = await faceapi.detectSingleFace(img, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.25 }))
+            .withFaceLandmarks().withFaceDescriptor();
           if (!det) {
-            setOvalo("");
-            if (!procesandoMarca) {
-              setPill(
-                luma < 32
-                  ? "💡 Poca luz · Encienda luz o acerque su Carnet QR"
-                  : "Listo · Acerque su rostro al óvalo o muestre su Carnet QR",
-                luma < 32 ? "warn" : ""
-              );
-            }
-          } else {
-            setOvalo("escaner");
-            if (alumnosConVector.length === 0) {
-              diag.ultimaDeteccion = "Rostro visto pero 0 vectores v5 listos";
-              setOvalo("alerta");
-              setPill("Rostro detectado · 0 rostros indexados (revise ⚙️ o use QR)", "warn");
-            } else {
-              let res = buscarMejorCoincidencia(det.descriptor);
-
-              if (res.mejorDist > 0.48 && res.mejorDist <= 0.68) {
-                canvasFaceEsp.width = canvasFace.width;
-                canvasFaceEsp.height = canvasFace.height;
-                ctxFaceEsp.save();
-                ctxFaceEsp.translate(canvasFaceEsp.width, 0);
-                ctxFaceEsp.scale(-1, 1);
-                ctxFaceEsp.drawImage(canvasFace, 0, 0);
-                ctxFaceEsp.restore();
-                const detEsp = await faceapi
-                  .detectSingleFace(canvasFaceEsp, optsTiny)
-                  .withFaceLandmarks()
-                  .withFaceDescriptor();
-                if (detEsp) {
-                  const resEsp = buscarMejorCoincidencia(detEsp.descriptor);
-                  if (resEsp.mejorDist < res.mejorDist) res = resEsp;
-                }
-              }
-
-              const simPct = Math.max(0, Math.min(100, Math.round((1 - res.mejorDist / 1.1) * 100)));
-              const separacionOk = (res.mejorDist <= 0.48) || ((res.segundaDist - res.mejorDist) >= 0.025);
-              diag.ultimaDeteccion = (res.mejor ? res.mejor.primerNombre : "-") +
-                " dist=" + res.mejorDist.toFixed(3) + " (" + simPct + "%)";
-              actualizarDiagnostico();
-
-              if (res.mejor && res.mejorDist <= UMBRAL_DISTANCIA && separacionOk) {
-                const ahora = Date.now();
-                const rapido = res.mejorDist <= 0.48;
-                if (ultimoCandidato.dni === res.mejor.dni && (ahora - ultimoCandidato.ts) < 1800) {
-                  ultimoCandidato.cuenta++;
-                  ultimoCandidato.ts = ahora;
-                } else {
-                  ultimoCandidato = { dni: res.mejor.dni, cuenta: 1, ts: ahora };
-                }
-
-                if (rapido || ultimoCandidato.cuenta >= 2) {
-                  ultimoCandidato = { dni: "", cuenta: 0, ts: 0 };
-                  await registrarMarca(res.mejor.dni, "FACIAL");
-                } else {
-                  setPill("🔍 Confirmando a " + res.mejor.primerNombre + " (" + simPct + "%)...", "");
-                }
-              } else {
-                setOvalo("alerta");
-                setPill("👤 Rostro detectado (" + simPct + "%) · No coincide o use Carnet QR", "warn");
-              }
-            }
+            det = await faceapi.detectSingleFace(img, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.25 }))
+              .withFaceLandmarks().withFaceDescriptor();
           }
-        } catch (errFace) {
-          diag.ultimaDeteccion = "Error frame: " + errFace.message;
-        }
-      }
-      setTimeout(bucleFacial, 260);
-    }
+          if (!det || !det.descriptor) continue;
 
-    /* ================= INDEXACIÓN DE FOTOS ================= */
-    const canvasIdx = document.createElement("canvas");
-    const ctxIdx = canvasIdx.getContext("2d");
-
-    async function extraerDescriptorDeFotoBase64(rawBase64) {
-      const dataUrl = String(rawBase64 || "").trim().startsWith("data:")
-        ? String(rawBase64).trim()
-        : ("data:image/jpeg;base64," + String(rawBase64 || "").trim());
-
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      await new Promise((res, rej) => {
-        img.onload = res;
-        img.onerror = () => rej(new Error("Imagen base64 inválida"));
-        img.src = dataUrl;
-      });
-
-      canvasIdx.width = 512;
-      canvasIdx.height = 512;
-      const esc = Math.min(440 / img.width, 440 / img.height);
-      const dw = Math.round(img.width * esc);
-      const dh = Math.round(img.height * esc);
-      const dx = Math.round((512 - dw) / 2);
-      const dy = Math.round((512 - dh) / 2);
-
-      ctxIdx.fillStyle = "#ffffff";
-      ctxIdx.fillRect(0, 0, 512, 512);
-      ctxIdx.drawImage(img, dx, dy, dw, dh);
-
-      const det1 = await faceapi
-        .detectSingleFace(canvasIdx, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.20 }))
-        .withFaceLandmarks()
-        .withFaceDescriptor();
-      if (det1 && det1.descriptor) return vectorToB64(det1.descriptor);
-
-      if (!ssdCargado) {
-        await faceapi.nets.ssdMobilenetv1.loadFromUri(modeloBaseUrl);
-        ssdCargado = true;
-      }
-      const det2 = await faceapi
-        .detectSingleFace(canvasIdx, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.22 }))
-        .withFaceLandmarks()
-        .withFaceDescriptor();
-      if (det2 && det2.descriptor) return vectorToB64(det2.descriptor);
-
-      return null;
-    }
-
-    async function indexarPendientesEnSegundoPlano() {
-      if (!iaLista || indexandoAhora || pendientesIndexar.length === 0) return;
-      indexandoAhora = true;
-      const total = pendientesIndexar.length;
-      let proc = 0, cntOk = 0, cntSinRostro = 0, cntErrFoto = 0, cntErrGuardar = 0;
-
-      while (pendientesIndexar.length > 0) {
-        const alu = pendientesIndexar.shift();
-        proc++;
-        document.getElementById("subConexion").textContent = "Indexando IA (" + proc + "/" + total + ")...";
-
-        try {
-          const fotoRes = await llamarGas("fotoDrive", { url: alu.fotoUrl, fotoUrl: alu.fotoUrl });
-          const b64 = fotoRes && (fotoRes.base64 || fotoRes.dataUrl || fotoRes.imagen || fotoRes.foto);
-
-          if (!fotoRes || fotoRes.status !== "success" || !b64) {
-            cntErrFoto++;
-            diag.ultimaFotoError = (fotoRes && fotoRes.message) ? fotoRes.message : ("Sin imagen en fotoDrive: " + JSON.stringify(fotoRes || {}).slice(0, 80));
-          } else {
-            const vecStr = await extraerDescriptorDeFotoBase64(b64);
-            if (!vecStr) cntSinRostro++;
-            const payloadVec = vecStr || JSON.stringify({ v: 5, err: "NO_FACE", url: alu.fotoUrl });
-            const saveRes = await llamarGas("guardarVector", { dni: alu.dni, vector: payloadVec });
-
-            if (!saveRes || saveRes.status !== "success") {
-              cntErrGuardar++;
-              diag.ultimoErrorApi = "guardarVector: " + ((saveRes && saveRes.message) || JSON.stringify(saveRes || {}).slice(0, 80));
-            } else if (vecStr) {
-              const f32 = parsearVectorV5(vecStr);
-              if (f32) {
-                cntOk++;
-                const dniLim = normalizarDni(alu.dni);
-                if (!alumnosConVector.some(x => x.dni === dniLim)) {
-                  alumnosConVector.push({
-                    dni: dniLim,
-                    nombre: alu.nombre || "",
-                    primerNombre: primerNombreTitulo(alu.nombre || ""),
-                    curso: alu.curso || "",
-                    seccion: alu.seccion || "",
-                    jornada: alu.jornada || "",
-                    vec: f32
-                  });
-                }
-              }
-            }
-          }
-        } catch (errIdx) {
-          cntErrFoto++;
-          diag.ultimaFotoError = errIdx.message;
-        }
-
-        diag.detalleIndexado = cntOk + " OK | " + cntSinRostro + " sin rostro | " + cntErrFoto + " errFoto | " + cntErrGuardar + " errGuardar";
-        renderizarContadoresYBitacora();
-        actualizarDiagnostico();
-        await new Promise(r => setTimeout(r, 150));
-      }
-
-      indexandoAhora = false;
-      document.getElementById("subConexion").textContent =
-        "Conectado · Año " + ANIO_ACTIVO + " · " + alumnosConVector.length + " rostros listos";
-      diag.ia = "lista (" + alumnosConVector.length + " vectores)";
-      actualizarDiagnostico();
-    }
-
-    function forzarReindexado() {
-      pendientesIndexar = alumnosBase.filter(a => a.fotoUrl);
-      alumnosConVector = [];
-      diag.detalleIndexado = "reiniciado...";
-      cerrarModales();
-      indexarPendientesEnSegundoPlano();
-    }
-
-    /* ================= REGISTRO DE ASISTENCIA ================= */
-    function mostrarTarjetaResultado(info) {
-      clearTimeout(tarjetaTimer);
-      const tipo = String(info.estado || info.tipo || "INGRESO").toUpperCase();
-      const rebote = Boolean(info.rebote);
-      const esSalida = tipo.indexOf("SALIDA") !== -1;
-      const esTarde = tipo.indexOf("TARDE") !== -1;
-
-      tarjetaEl.className = "visible " + (rebote ? "rebote" : (esSalida ? "salida" : (esTarde ? "tarde" : "")));
-      setOvalo(rebote ? "alerta" : (esSalida ? "salida" : (esTarde ? "tarde" : "ok")));
-
-      const pNombre = primerNombreTitulo(info.nombre || "Estudiante");
-      document.getElementById("tmBadge").textContent = rebote ? "YA REGISTRADO" : tipo;
-      document.getElementById("tmSaludo").textContent = rebote
-        ? ("Ya marcaste, " + pNombre)
-        : (esSalida ? ("¡Hasta luego " + pNombre + "!") : (esTarde ? ("¡Hola " + pNombre + "! Llegó tarde") : ("¡Hola " + pNombre + "!")));
-      document.getElementById("tmNombre").textContent = info.nombre || "";
-      document.getElementById("tmMeta").textContent = (info.curso || "") + (info.jornada ? (" · " + info.jornada) : "");
-      document.getElementById("tmHora").textContent = info.hora || "";
-
-      tarjetaTimer = setTimeout(() => {
-        tarjetaEl.classList.remove("visible");
-        setOvalo("");
-      }, 2800);
-    }
-
-    async function registrarMarca(dniRaw, metodo) {
-      const dni = normalizarDni(dniRaw);
-      if (!dni || procesandoMarca) return;
-
-      const ahora = Date.now();
-      if (cooldownLocal[dni] && (ahora - cooldownLocal[dni]) < 8000) return;
-      cooldownLocal[dni] = ahora;
-      procesandoMarca = true;
-
-      const aluLocal = mapaPorDni[dni] || mapaPorDni[dni.padStart(13, "0")] || mapaPorDni[dni.replace(/^0+/, "")];
-      const pNomLocal = aluLocal ? primerNombreTitulo(aluLocal.nombre) : "";
-      setPill("⏳ Registrando" + (pNomLocal ? (" a " + pNomLocal) : "") + "...", "ok");
-
-      try {
-        const tipo = document.getElementById("selectModo").value || "AUTO";
-        const res = await llamarGas("registrar", { dni: dni, tipo: tipo, metodo: metodo });
-
-        if (!res || res.status !== "success") {
-          setPill("⚠️ " + ((res && res.message) || "No se pudo registrar"), "err");
-          setOvalo("alerta");
-          diag.ultimoErrorApi = (res && res.message) || "error registrar";
-          actualizarDiagnostico();
-          setTimeout(() => setOvalo(""), 1500);
-        } else if (res.rebote) {
-          mostrarTarjetaResultado({
-            rebote: true,
-            nombre: res.nombre || (aluLocal ? aluLocal.nombre : dni),
-            curso: res.curso || (aluLocal ? aluLocal.curso : ""),
-            hora: res.hora || "",
-            estado: "YA REGISTRADO"
-          });
-          setPill("⏱️ Marca reciente ignorada (anti-rebote)", "warn");
-        } else {
-          const nombreReal = res.nombre || (aluLocal ? aluLocal.nombre : dni);
-          const pNom = primerNombreTitulo(nombreReal);
-          const est = String(res.estado || res.tipo || "INGRESO").toUpperCase();
-
-          if (est.indexOf("SALIDA") !== -1) hablar("Hasta luego " + pNom);
-          else if (est.indexOf("TARDE") !== -1) hablar("Hola " + pNom + ", llegó tarde");
-          else hablar("Hola " + pNom);
-
-          mostrarTarjetaResultado({
-            nombre: nombreReal,
-            curso: res.curso || (aluLocal ? aluLocal.curso : ""),
-            jornada: res.jornada || (aluLocal ? aluLocal.jornada : ""),
-            hora: res.hora || "",
-            estado: est
+          const vec = JSON.stringify({
+            v: 5,
+            d: Array.from(det.descriptor).map(function (n) { return Number(n.toFixed(4)); })
           });
 
-          bitacoraHoy.push({
-            dni: dni,
-            nombre: nombreReal,
-            curso: res.curso || (aluLocal ? aluLocal.curso : ""),
-            estado: est,
-            hora: res.hora || ""
+          const saveRes = await new Promise(function (resolve) {
+            google.script.run.withSuccessHandler(resolve).withFailureHandler(function () { resolve(null); })
+              .af_guardarVectorFacial(alu.dni, vec);
           });
-          renderizarContadoresYBitacora();
-          setPill("✅ " + pNom + " · " + est, "ok");
+          if (saveRes && (saveRes.ok || saveRes.status === "success")) okCount++;
         }
-      } catch (err) {
-        diag.ultimoErrorApi = err.message;
-        setPill("❌ Error de conexión: " + err.message, "err");
-        actualizarDiagnostico();
+        afToast_("✅ Indexación completada: " + okCount + " rostros 128-D guardados.", "ok");
+        window.af_cargarTodo();
+      } catch (e) {
+        afToast_("Error al indexar: " + e.message, "err");
       } finally {
-        setTimeout(() => { procesandoMarca = false; }, 1200);
+        btn.disabled = false;
+        btn.textContent = "🧠 Indexar Fotos Pendientes";
       }
+    };
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", window.af_cargarTodo);
+    } else {
+      window.af_cargarTodo();
     }
-
-    function enviarDniManual() {
-      const inp = document.getElementById("inpDniManual");
-      const dni = normalizarDni(inp.value);
-      if (dni.length < 8) return;
-      inp.value = "";
-      cerrarModales();
-      delete cooldownLocal[dni];
-      registrarMarca(dni, "MANUAL");
-    }
-
-    (async function iniciarKiosco() {
-      inicializarQr();
-      await encenderCamara();
-      bucleQr();
-      cargarBase(true);
-
-      cargarPesosFaceApi()
-        .then(() => { bucleFacial(); })
-        .catch(err => {
-          diag.ia = "ERROR: " + err.message;
-          setPill("📷 QR activo (IA facial sin conexión: " + err.message + ")", "warn");
-          actualizarDiagnostico();
-        });
-    })();
-  </script>
-</body>
-</html>
+  })();
+</script>
