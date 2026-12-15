@@ -35,7 +35,6 @@
       -webkit-user-select: none;
     }
 
-    /* CÁMARA A PANTALLA COMPLETA (SIN RECUADROS QUE LIMITEN EL TAMAÑO) */
     .cam-stage {
       position: fixed;
       inset: 0;
@@ -100,7 +99,6 @@
       box-shadow: 0 0 28px rgba(239, 68, 68, 0.55);
     }
 
-    /* AVISO FLOTANTE DE LECTURA (SOLO APARECE AL DETECTAR O REGISTRAR) */
     .toast-status {
       position: fixed;
       left: 50%;
@@ -128,7 +126,6 @@
     .st-title { font-size: 17px; font-weight: 900; color: #fff; line-height: 1.2; margin-top: 2px; }
     .st-sub { font-size: 12px; color: #e2e8f0; margin-top: 2px; }
 
-    /* HUD OVERLAY: SOLO APARECE AL PRESIONAR LA PANTALLA */
     .cam-hud {
       position: absolute;
       inset: 0;
@@ -241,7 +238,6 @@
 
     .cam-err-box.show { display: flex; }
 
-    /* PANEL LATERAL FLOTANTE (NO ACHICA LA CÁMARA, SOLO SE ABRE DESDE EL BOTÓN) */
     .drawer-bg {
       position: fixed;
       inset: 0;
@@ -421,7 +417,6 @@
       <div id="stSub" class="st-sub">Reconocimiento facial de alta coincidencia o Carnet QR</div>
     </div>
 
-    <!-- HUD QUE SOLO APARECE AL TOCAR LA PANTALLA -->
     <div id="camHud" class="cam-hud">
       <div class="hud-top">
         <div class="hud-pills" onclick="event.stopPropagation()">
@@ -439,7 +434,7 @@
 
       <div class="hud-bottom" onclick="event.stopPropagation()">
         <span class="pill">Ubique su rostro en el óvalo o muestre el QR del carnet</span>
-        <div id="diagBar" class="diag-bar">v7.0 | Iniciando...</div>
+        <div id="diagBar" class="diag-bar">v7.1 | Iniciando...</div>
       </div>
     </div>
 
@@ -450,7 +445,6 @@
     </div>
   </section>
 
-  <!-- PANEL FLOTANTE (NO LIMITA EL TAMAÑO DE LA CÁMARA) -->
   <div id="drawerPanel" class="drawer-bg" onclick="cerrarPanel(event)">
     <aside class="sidebar" onclick="event.stopPropagation()">
       <div class="side-head">
@@ -595,6 +589,8 @@
         pendientes: 0,
         sinRostro: 0,
         qrEngine: "-",
+        wasmEstado: "?",
+        qrScans: 0,
         qrTick: 0,
         lastQrVal: "-",
         lastFaceInfo: "-",
@@ -638,11 +634,11 @@
         var bar = $("diagBar");
         if (!bar) return;
         bar.textContent =
-          "v7.0 | Cám:" + estado.camInfo +
-          " | IA(" + estado.iaDetector + "/" + estado.iaBackend + "):" + (estado.iaLista ? "OK" : "cargando") +
+          "v7.1 | Cám:" + estado.camInfo +
+          " | IA(" + estado.iaDetector + "/" + estado.iaBackend + "):" + (estado.iaLista ? "OK" : "...") +
           " | Rostros:" + estado.rostrosListos +
           " | ÚltRostro:" + estado.lastFaceInfo +
-          " | QR(" + estado.qrEngine + "):" + estado.lastQrVal +
+          " | QR(" + estado.qrEngine + "|W:" + estado.wasmEstado + "|#" + estado.qrScans + "):" + estado.lastQrVal +
           " | Err:" + estado.lastErr;
       }
 
@@ -1019,7 +1015,7 @@
         ejecutarRegistro(dni, "MANUAL");
       };
 
-      /* ====== LECTOR QR POTENTE (ZXING-WASM C++ + WORKER JSQR + BARCODEDETECTOR) ====== */
+      /* ====== LECTOR QR (ZXING-WASM CON RUTA .WASM EXPLÍCITA + WORKER JSQR + BD) ====== */
       function extraerDniDeQr(textoRaw) {
         var t = String(textoRaw || "").trim();
         if (!t) return "";
@@ -1108,6 +1104,28 @@
       }
 
       async function inicializarMotoresQr() {
+        if (typeof window.ZXingWASM !== "undefined" && typeof window.ZXingWASM.prepareZXingModule === "function") {
+          try {
+            var wasmVer = window.ZXingWASM.ZXING_WASM_VERSION || "2";
+            window.ZXingWASM.prepareZXingModule({
+              overrides: {
+                locateFile: function (path, prefix) {
+                  if (String(path).indexOf(".wasm") !== -1) {
+                    return "https://cdn.jsdelivr.net/npm/zxing-wasm@" + wasmVer + "/dist/reader/" + path;
+                  }
+                  return prefix + path;
+                }
+              }
+            });
+            estado.wasmEstado = "listo";
+          } catch (ew) {
+            estado.wasmEstado = "errPrep";
+            estado.lastErr = "WASM:" + (ew.message || String(ew));
+          }
+        } else {
+          estado.wasmEstado = "noCargó";
+        }
+
         iniciarQrWorker();
         if ("BarcodeDetector" in window) {
           try {
@@ -1131,18 +1149,22 @@
             tryInvert: true,
             tryRotate: true
           });
+          estado.wasmEstado = "OK";
           if (res && res.length > 0 && res[0].text) return String(res[0].text);
-        } catch (_) {}
+        } catch (errW) {
+          estado.wasmEstado = "ERR";
+          estado.lastErr = "WASM:" + (errW.message || String(errW));
+        }
         return "";
       }
 
       function enviarAlWorkerORespaldo(imgData) {
         if (qrWorker && qrWorkerOk) {
-          if (qrWorkerBusy && (Date.now() - qrWorkerSentTs) < 1000) return "";
+          if (qrWorkerBusy && (Date.now() - qrWorkerSentTs) < 900) return "";
           qrWorkerBusy = true;
           qrWorkerSentTs = Date.now();
-          var buf = imgData.data.buffer;
-          qrWorker.postMessage({ buf: buf, w: imgData.width, h: imgData.height }, [buf]);
+          var copy = new Uint8ClampedArray(imgData.data);
+          qrWorker.postMessage({ buf: copy.buffer, w: imgData.width, h: imgData.height }, [copy.buffer]);
           return "";
         }
         if (typeof window.jsQR === "function") {
@@ -1165,6 +1187,7 @@
         var vw = video.videoWidth;
         var vh = video.videoHeight;
         var texto = "";
+        estado.qrScans++;
         estado.qrTick = (estado.qrTick + 1) % 3;
 
         try {
@@ -1175,9 +1198,9 @@
             } catch (_) {}
           }
 
-          // Turno 0: Recorte central (55%) con alto contraste nativo -> WASM + Worker jsQR
+          // Turno 0: Recorte central (58%) SIN alterar brillo ni contraste (ideal para pantalla o papel nítido)
           if (!texto && estado.qrTick === 0) {
-            var side = Math.round(Math.min(vw, vh) * 0.55);
+            var side = Math.round(Math.min(vw, vh) * 0.58);
             var sx = Math.max(0, Math.round((vw - side) / 2));
             var sy = Math.max(0, Math.round((vh - side) / 2));
             var sz = 520;
@@ -1186,16 +1209,15 @@
             }
             qrRoiCtx.imageSmoothingEnabled = true;
             qrRoiCtx.imageSmoothingQuality = "high";
-            aplicarFiltroSeguro(qrRoiCtx, "contrast(165%) brightness(108%)");
-            qrRoiCtx.drawImage(video, sx, sy, side, side, 0, 0, sz, sz);
             aplicarFiltroSeguro(qrRoiCtx, "none");
+            qrRoiCtx.drawImage(video, sx, sy, side, side, 0, 0, sz, sz);
 
-            var roiImg = qrRoiCtx.getImageData(0, 0, sz, sz);
-            texto = await decodificarWasm(roiImg);
-            if (!texto) texto = enviarAlWorkerORespaldo(roiImg);
+            var roiRaw = qrRoiCtx.getImageData(0, 0, sz, sz);
+            texto = await decodificarWasm(roiRaw);
+            if (!texto) texto = enviarAlWorkerORespaldo(roiRaw);
           }
 
-          // Turno 1: Toma completa nativa (hasta 1280px) sin perder detalles pequeños en todo el cuadro
+          // Turno 1: Toma completa nativa (hasta 1280px) limpia para QR en cualquier parte de la pantalla
           if (!texto && estado.qrTick === 1) {
             var fw = Math.min(vw, 1280);
             var fh = Math.round(vh * (fw / vw));
@@ -1203,29 +1225,29 @@
               qrFullCanvas.width = fw;
               qrFullCanvas.height = fh;
             }
-            aplicarFiltroSeguro(qrFullCtx, "contrast(135%)");
-            qrFullCtx.drawImage(video, 0, 0, fw, fh);
             aplicarFiltroSeguro(qrFullCtx, "none");
+            qrFullCtx.drawImage(video, 0, 0, fw, fh);
 
             var fullImg = qrFullCtx.getImageData(0, 0, fw, fh);
             texto = await decodificarWasm(fullImg);
             if (!texto) texto = enviarAlWorkerORespaldo(fullImg);
           }
 
-          // Turno 2: Zoom estrecho (32%) + respaldo en espejo
+          // Turno 2: Zoom estrecho (34%) con contraste suave (para QR impreso pequeño o con poca luz) + espejo
           if (!texto && estado.qrTick === 2) {
-            var side2 = Math.round(Math.min(vw, vh) * 0.32);
+            var side2 = Math.round(Math.min(vw, vh) * 0.34);
             var sx2 = Math.max(0, Math.round((vw - side2) / 2));
             var sy2 = Math.max(0, Math.round((vh - side2) / 2));
             var sz2 = 460;
             if (qrRoiCanvas.width !== sz2) {
               qrRoiCanvas.width = sz2; qrRoiCanvas.height = sz2;
             }
-            aplicarFiltroSeguro(qrRoiCtx, "contrast(175%) brightness(105%)");
+            aplicarFiltroSeguro(qrRoiCtx, "contrast(145%)");
             qrRoiCtx.drawImage(video, sx2, sy2, side2, side2, 0, 0, sz2, sz2);
             aplicarFiltroSeguro(qrRoiCtx, "none");
             var roi2 = qrRoiCtx.getImageData(0, 0, sz2, sz2);
             texto = await decodificarWasm(roi2);
+            if (!texto) texto = enviarAlWorkerORespaldo(roi2);
 
             if (!texto) {
               var mw = Math.min(vw, 720);
@@ -1241,15 +1263,14 @@
               qrFlipCtx.restore();
               var flipImg = qrFlipCtx.getImageData(0, 0, mw, mh);
               texto = await decodificarWasm(flipImg);
-              if (!texto) texto = enviarAlWorkerORespaldo(flipImg);
             }
           }
 
           if (texto) manejarTextoQrDetectado(texto);
         } catch (errQr) {
           estado.lastErr = "QR:" + (errQr.message || String(errQr));
-          actualizarDiag();
         }
+        actualizarDiag();
       }
 
       async function bucleQr() {
