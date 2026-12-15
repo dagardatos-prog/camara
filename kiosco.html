@@ -1227,7 +1227,7 @@
       }
 
       function encontrarMejorCoincidencia(descriptor) {
-        var umbral = cfg.umbral || 0.50;
+        var umbral = cfg.umbral || 0.52;
         var bestDni = "", bestDist = 999, secondDist = 999;
 
         if (!estado.faceMatcher || !estado.faceMatcher.labeledDescriptors) return null;
@@ -1251,19 +1251,19 @@
 
         estado.lastFaceInfo = (bestDni || "-") + "(" + (bestDist < 9 ? bestDist.toFixed(2) : "-") + ")";
         if (!bestDni || bestDist > umbral) return null;
-        if (list.length > 1 && (secondDist - bestDist) < 0.045) return null;
+        if (list.length > 1 && (secondDist - bestDist) < 0.04) return null;
         return { dni: bestDni, dist: bestDist };
       }
 
       async function detectarRostro(inputEl) {
         if (estado.iaDetector === "ssd") {
           return faceapi
-            .detectSingleFace(inputEl, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.36 }))
+            .detectSingleFace(inputEl, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.30 }))
             .withFaceLandmarks()
             .withFaceDescriptor();
         }
         return faceapi
-          .detectSingleFace(inputEl, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.35 }))
+          .detectSingleFace(inputEl, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.32 }))
           .withFaceLandmarks()
           .withFaceDescriptor();
       }
@@ -1271,15 +1271,17 @@
       async function bucleFacial() {
         try {
           var video = $("camVideo");
-          if (estado.iaLista && estado.faceMatcher && !estado.registrando && video && video.readyState >= 2 && video.videoWidth > 0) {
-            // Copiamos a canvas central 640x480 para lectura rápida y consistente con SsdMobilenetv1
+          if (estado.iaLista && !estado.registrando && video && video.readyState >= 2 && video.videoWidth > 0) {
             var vw = video.videoWidth, vh = video.videoHeight;
-            var cw = 640, ch = Math.round(640 * (vh / vw));
-            if (faceCanvas.width !== cw || faceCanvas.height !== ch) {
-              faceCanvas.width = cw;
-              faceCanvas.height = ch;
+            // Recorte cuadrado centrado en el óvalo para capturar el rostro más grande y nítido
+            var side = Math.round(Math.min(vw, vh) * 0.78);
+            var sx = Math.max(0, Math.round((vw - side) / 2));
+            var sy = Math.max(0, Math.round((vh - side) / 2));
+            if (faceCanvas.width !== 400 || faceCanvas.height !== 400) {
+              faceCanvas.width = 400;
+              faceCanvas.height = 400;
             }
-            faceCtx.drawImage(video, 0, 0, cw, ch);
+            faceCtx.drawImage(video, sx, sy, side, side, 0, 0, 400, 400);
 
             var det = await detectarRostro(faceCanvas);
             var oval = $("ovalGuide");
@@ -1288,25 +1290,27 @@
               if (!oval.classList.contains("ok") && !oval.classList.contains("warn")) {
                 oval.classList.add("track");
               }
-              var match = encontrarMejorCoincidencia(det.descriptor);
-              var ahora = Date.now();
-              if (match) {
-                var necesario = match.dist <= 0.41 ? 1 : 2;
-                if (estado.streakDni === match.dni && (ahora - estado.streakTs) < 2000) {
-                  estado.streakCount++;
-                } else {
-                  estado.streakDni = match.dni;
-                  estado.streakCount = 1;
-                }
-                estado.streakTs = ahora;
+              if (estado.faceMatcher) {
+                var match = encontrarMejorCoincidencia(det.descriptor);
+                var ahora = Date.now();
+                if (match) {
+                  var necesario = match.dist <= 0.43 ? 1 : 2;
+                  if (estado.streakDni === match.dni && (ahora - estado.streakTs) < 2200) {
+                    estado.streakCount++;
+                  } else {
+                    estado.streakDni = match.dni;
+                    estado.streakCount = 1;
+                  }
+                  estado.streakTs = ahora;
 
-                if (estado.streakCount >= necesario) {
+                  if (estado.streakCount >= necesario) {
+                    estado.streakCount = 0;
+                    ejecutarRegistro(match.dni, "FACIAL");
+                  }
+                } else {
+                  estado.streakDni = "";
                   estado.streakCount = 0;
-                  ejecutarRegistro(match.dni, "FACIAL");
                 }
-              } else {
-                estado.streakDni = "";
-                estado.streakCount = 0;
               }
             } else {
               oval.classList.remove("track");
@@ -1319,7 +1323,7 @@
         } catch (errF) {
           estado.lastErr = "F:" + (errF.message || String(errF));
         }
-        setTimeout(bucleFacial, 220);
+        setTimeout(bucleFacial, 250);
       }
 
       function aplicarEspejoVideo() {
