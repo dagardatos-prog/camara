@@ -849,12 +849,8 @@
           if (a.sinRostro) sinR++;
           else if (a.tf && !a.tv) pend++;
 
-          var vec = a.vec || a.d || a.vector;
-          if (Array.isArray(vec) && vec.length === 128 && typeof faceapi !== "undefined") {
-            try {
-              descriptors.push(new faceapi.LabeledFaceDescriptors(dni, [new Float32Array(vec)]));
-            } catch (_) {}
-          }
+         var rawVec = a.vec || a.v || a.d || a.vector || a.descriptor;
+          var vec = typeof rawVec === "string" ? (function () { try { return JSON.parse(rawVec); } catch (_) { return null; } })() : rawVec;
         });
 
         estado.rostrosListos = descriptors.length;
