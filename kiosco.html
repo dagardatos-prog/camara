@@ -18,7 +18,6 @@
       user-select: none;
     }
 
-    /* Visor cámara 100% pantalla completa, nítido y sin desenfoque */
     #visorFull {
       position: fixed;
       inset: 0;
@@ -32,13 +31,12 @@
       height: 100%;
       object-fit: cover;
       display: block;
-      transition: transform 0.2s ease;
     }
     video#videoKiosco.espejo {
       transform: scaleX(-1);
     }
 
-    /* Óvalo vertical 3:4 grande y autoajustable */
+    /* Óvalo vertical 3:4 amarillo punteado y autoajustable */
     .capa-guia {
       position: fixed;
       inset: 0;
@@ -56,33 +54,32 @@
       max-width: 84vw;
       max-height: 76dvh;
       border-radius: 50% / 44%;
-      border: 4px solid rgba(56, 189, 248, 0.9);
-      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.42), 0 0 28px rgba(56, 189, 248, 0.35);
-      transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+      border: 4px dashed #facc15;
+      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.22), 0 0 24px rgba(250, 204, 21, 0.35);
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
     }
     .ovalo-captura.escaner {
-      border-color: #22d3ee;
-      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.42), 0 0 36px rgba(34, 211, 238, 0.55);
+      border: 4px dashed #22d3ee;
+      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.22), 0 0 32px rgba(34, 211, 238, 0.55);
     }
     .ovalo-captura.alerta {
-      border-color: #f59e0b;
-      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.42), 0 0 36px rgba(245, 158, 11, 0.65);
+      border: 4px dashed #fb923c;
+      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.22), 0 0 32px rgba(251, 146, 60, 0.65);
     }
     .ovalo-captura.ok {
-      border-color: #10b981;
-      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.42), 0 0 44px rgba(16, 185, 129, 0.85);
+      border: 4px solid #10b981;
+      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.22), 0 0 44px rgba(16, 185, 129, 0.85);
       transform: scale(1.02);
     }
     .ovalo-captura.tarde {
-      border-color: #f97316;
-      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.42), 0 0 44px rgba(249, 115, 22, 0.85);
+      border: 4px solid #f97316;
+      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.22), 0 0 44px rgba(249, 115, 22, 0.85);
     }
     .ovalo-captura.salida {
-      border-color: #38bdf8;
-      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.42), 0 0 44px rgba(56, 189, 248, 0.85);
+      border: 4px solid #38bdf8;
+      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.22), 0 0 44px rgba(56, 189, 248, 0.85);
     }
 
-    /* Píldora de estado inferior (siempre visible, discreta) */
     #pillEstado {
       position: fixed;
       left: 50%;
@@ -107,7 +104,6 @@
     #pillEstado.warn { background: rgba(120, 53, 15, 0.92); border-color: #f59e0b; color: #fef3c7; }
     #pillEstado.err { background: rgba(127, 29, 29, 0.92); border-color: #ef4444; color: #fee2e2; }
 
-    /* Tarjeta flotante de resultado al marcar */
     #tarjetaMarca {
       position: fixed;
       top: 50%;
@@ -125,10 +121,7 @@
       pointer-events: none;
       transition: opacity 0.18s ease, transform 0.18s ease;
     }
-    #tarjetaMarca.visible {
-      opacity: 1;
-      transform: translate(-50%, -50%) scale(1);
-    }
+    #tarjetaMarca.visible { opacity: 1; transform: translate(-50%, -50%) scale(1); }
     #tarjetaMarca.tarde { border-color: #f97316; }
     #tarjetaMarca.salida { border-color: #38bdf8; }
     #tarjetaMarca.rebote { border-color: #f59e0b; }
@@ -152,7 +145,6 @@
     #tarjetaMarca .meta { font-size: 13px; color: #94a3b8; }
     #tarjetaMarca .hora { font-size: 20px; font-weight: 900; color: #34d399; margin-top: 8px; font-family: monospace; }
 
-    /* Controles ocultos por defecto (se muestran al tocar pantalla) */
     .controles-ocultables {
       opacity: 0;
       pointer-events: none;
@@ -220,7 +212,6 @@
     .log-item b { display: block; color: #fff; font-size: 11.5px; }
     .log-item span { color: #94a3b8; }
 
-    /* Modales */
     .modal-bg {
       position: fixed;
       inset: 0;
@@ -235,7 +226,7 @@
     .modal-bg.open { display: flex; }
     .modal-card {
       width: 100%;
-      max-width: 460px;
+      max-width: 470px;
       max-height: 90dvh;
       overflow-y: auto;
       background: #0f172a;
@@ -273,7 +264,6 @@
     <div id="tmHora" class="hora"></div>
   </div>
 
-  <!-- Barra superior ocultable -->
   <header id="barraSuperior" class="controles-ocultables" onclick="event.stopPropagation(); reiniciarTemporizadorUi();">
     <div class="brand">
       <div class="brand-ico">🎓</div>
@@ -297,7 +287,6 @@
     </div>
   </header>
 
-  <!-- Panel lateral ocultable -->
   <aside id="panelBitacora" class="controles-ocultables" onclick="event.stopPropagation(); reiniciarTemporizadorUi();">
     <div class="stats-grid">
       <div class="stat-box">
@@ -315,7 +304,6 @@
     </div>
   </aside>
 
-  <!-- Modal DNI Manual -->
   <div id="modalDni" class="modal-bg" onclick="if(event.target===this)cerrarModales()">
     <div class="modal-card">
       <h3>⌨️ Registro Manual por DNI</h3>
@@ -330,10 +318,9 @@
     </div>
   </div>
 
-  <!-- Modal Configuración y Diagnóstico -->
   <div id="modalConfig" class="modal-bg" onclick="if(event.target===this)cerrarModales()">
     <div class="modal-card">
-      <h3>⚙️ Configuración y Diagnóstico · Kiosco v5.2</h3>
+      <h3>⚙️ Configuración y Diagnóstico · Kiosco v5.3</h3>
       <div>
         <label class="field-lbl">URL del Web App (Google Apps Script /exec)</label>
         <input id="inpGasUrl" type="url" class="field-inp" placeholder="https://script.google.com/macros/s/.../exec">
@@ -344,8 +331,8 @@
           <input id="inpAnio" type="number" class="field-inp" value="2026">
         </div>
         <div>
-          <label class="field-lbl">Umbral Facial (0.48–0.64)</label>
-          <input id="inpUmbral" type="number" step="0.02" min="0.44" max="0.68" class="field-inp" value="0.58">
+          <label class="field-lbl">Umbral Facial (0.44–0.66)</label>
+          <input id="inpUmbral" type="number" step="0.02" min="0.44" max="0.66" class="field-inp" value="0.58">
         </div>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;">
@@ -364,7 +351,7 @@
   </div>
 
   <script>
-    const VERSION_KIOSCO = "v5.2 (128-D + Quad-QR)";
+    const VERSION_KIOSCO = "v5.3 (Tiny + 128D + FastQR)";
     const MODEL_URLS = [
       "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model",
       "https://unpkg.com/@vladmandic/face-api@1.7.15/model",
@@ -377,7 +364,13 @@
 
     let GAS_URL = (params.get("gas") || localStorage.getItem("CEMG_GAS_URL") || "").trim();
     let ANIO_ACTIVO = parseInt(params.get("anio") || localStorage.getItem("CEMG_KIOSCO_ANIO") || new Date().getFullYear(), 10);
+
+    // Sanea valores antiguos (ej. 77 de versión anterior) al rango válido 0.44..0.66
     let UMBRAL_DISTANCIA = parseFloat(localStorage.getItem("CEMG_KIOSCO_UMBRAL") || "0.58");
+    if (isNaN(UMBRAL_DISTANCIA) || UMBRAL_DISTANCIA < 0.44 || UMBRAL_DISTANCIA > 0.68) {
+      UMBRAL_DISTANCIA = 0.58;
+      localStorage.setItem("CEMG_KIOSCO_UMBRAL", "0.58");
+    }
 
     const videoEl = document.getElementById("videoKiosco");
     const ovaloEl = document.getElementById("ovaloCaptura");
@@ -387,6 +380,8 @@
     let streamActivo = null;
     let facingMode = "user";
     let iaLista = false;
+    let ssdCargado = false;
+    let modeloBaseUrl = MODEL_URLS[0];
     let backendTf = "cargando";
     let qrListo = false;
     let detectorNativoQr = null;
@@ -410,8 +405,10 @@
       ia: "cargando pesos...",
       qr: "iniciando...",
       ultimaDeteccion: "-",
+      ultimoQrCrudo: "-",
       ultimoErrorApi: "ninguno",
       ultimaFotoError: "ninguno",
+      detalleIndexado: "-",
       transporte: "-"
     };
 
@@ -428,7 +425,9 @@
         "Alumnos activos: " + alumnosBase.length,
         "Vectores IA listos (v5): " + alumnosConVector.length,
         "Fotos pendientes: " + pendientesIndexar.length,
+        "Indexado: " + diag.detalleIndexado,
         "Última detección: " + diag.ultimaDeteccion,
+        "Último QR crudo: " + diag.ultimoQrCrudo,
         "Último error API: " + diag.ultimoErrorApi,
         "Último error fotoDrive: " + diag.ultimaFotoError
       ].join("\n");
@@ -458,11 +457,8 @@
 
     function alternarPantallaCompleta() {
       try {
-        if (!document.fullscreenElement) {
-          document.documentElement.requestFullscreen();
-        } else {
-          document.exitFullscreen();
-        }
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+        else document.exitFullscreen();
       } catch (e) {}
     }
 
@@ -506,7 +502,7 @@
       cargarBase(true);
     }
 
-    /* ================= COMUNICACIÓN CON GAS (FETCH + JSONP FALLBACK) ================= */
+    /* ================= COMUNICACIÓN GAS (FETCH + JSONP) ================= */
     function llamarGasJsonp(url) {
       return new Promise((resolve, reject) => {
         const cbName = "__kioscoCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
@@ -517,7 +513,7 @@
           terminado = true;
           limpiar();
           reject(new Error("Tiempo de espera agotado (JSONP)"));
-        }, 20000);
+        }, 25000);
 
         function limpiar() {
           clearTimeout(timer);
@@ -546,7 +542,7 @@
     }
 
     async function llamarGas(op, extraParams) {
-      if (!GAS_URL) throw new Error("Falta configurar URL de Google Apps Script en ⚙️");
+      if (!GAS_URL) throw new Error("Falta URL de Google Apps Script en ⚙️");
       const urlObj = new URL(GAS_URL);
       urlObj.searchParams.set("api", "kiosco");
       urlObj.searchParams.set("op", op);
@@ -568,19 +564,15 @@
           diag.transporte = "fetch";
           return JSON.parse(txt);
         }
-        throw new Error("Respuesta no JSON recibida del servidor");
+        throw new Error("Respuesta no JSON");
       } catch (errFetch) {
-        diag.transporte = "jsonp (" + errFetch.message + ")";
+        diag.transporte = "jsonp";
         return await llamarGasJsonp(fullUrl);
       }
     }
 
-    /* ================= VOZ Y NOMBRE EN FORMATO TÍTULO ================= */
     function primerNombreTitulo(nombreCompleto) {
-      const limpio = String(nombreCompleto || "")
-        .trim()
-        .replace(/\s+/g, " ")
-        .split(" ")[0] || "Estudiante";
+      const limpio = String(nombreCompleto || "").trim().replace(/\s+/g, " ").split(" ")[0] || "Estudiante";
       return limpio.charAt(0).toUpperCase() + limpio.slice(1).toLowerCase();
     }
 
@@ -591,7 +583,6 @@
         const u = new SpeechSynthesisUtterance(texto);
         u.lang = "es-MX";
         u.rate = 1.02;
-        u.pitch = 1.0;
         const voces = window.speechSynthesis.getVoices();
         const vozEs = voces.find(v => /es[-_](HN|MX|419|ES|US)/i.test(v.lang));
         if (vozEs) u.voice = vozEs;
@@ -599,18 +590,15 @@
       } catch (e) {}
     }
 
-    /* ================= RELOJ DEL SERVIDOR ================= */
     setInterval(function() {
       const el = document.getElementById("relojServidor");
       if (!el) return;
       const d = new Date(Date.now() + offsetRelojMs);
-      const hh = String(d.getHours()).padStart(2, "0");
-      const mm = String(d.getMinutes()).padStart(2, "0");
-      const ss = String(d.getSeconds()).padStart(2, "0");
-      el.textContent = hh + ":" + mm + ":" + ss;
+      el.textContent = String(d.getHours()).padStart(2, "0") + ":" +
+        String(d.getMinutes()).padStart(2, "0") + ":" +
+        String(d.getSeconds()).padStart(2, "0");
     }, 500);
 
-    /* ================= VECTOR COMPACTO V5 (128D INT16 -> BASE64 URL-SAFE) ================= */
     function vectorToB64(float32) {
       const i16 = new Int16Array(128);
       for (let i = 0; i < 128; i++) {
@@ -665,7 +653,6 @@
       return Math.sqrt(sum);
     }
 
-    /* ================= CARGA DE BASE Y BITÁCORA ================= */
     function normalizarDni(d) {
       return String(d || "").replace(/[^0-9]/g, "");
     }
@@ -684,13 +671,11 @@
         document.getElementById("subConexion").textContent = "Sincronizando base de datos...";
         const res = await llamarGas("base", { fresh: forzar ? "1" : "0" });
         if (!res || res.status !== "success") {
-          throw new Error((res && res.message) || "Respuesta inválida de servidor");
+          throw new Error((res && res.message) || "Respuesta inválida");
         }
 
         diag.ultimoErrorApi = "ninguno";
-        if (res.servidorEpochMs) {
-          offsetRelojMs = Number(res.servidorEpochMs) - Date.now();
-        }
+        if (res.servidorEpochMs) offsetRelojMs = Number(res.servidorEpochMs) - Date.now();
         if (res.anio) ANIO_ACTIVO = res.anio;
 
         alumnosBase = Array.isArray(res.alumnos) ? res.alumnos : [];
@@ -757,17 +742,16 @@
       }).join("");
     }
 
-    /* ================= CÁMARA NÍTIDA ================= */
+    /* ================= CÁMARA FLUIDA ================= */
     async function encenderCamara() {
       try {
-        if (streamActivo) {
-          streamActivo.getTracks().forEach(t => t.stop());
-        }
+        if (streamActivo) streamActivo.getTracks().forEach(t => t.stop());
         const stream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: facingMode,
             width: { ideal: 1280 },
-            height: { ideal: 720 }
+            height: { ideal: 720 },
+            frameRate: { ideal: 30 }
           },
           audio: false
         });
@@ -777,7 +761,7 @@
         await videoEl.play();
         diag.camara = videoEl.videoWidth + "x" + videoEl.videoHeight + " (" + facingMode + ")";
         actualizarDiagnostico();
-        setPill(iaLista ? "Listo · Acerque rostro o Carnet QR" : "Escáner QR activo · Cargando IA facial...", iaLista ? "ok" : "");
+        setPill(iaLista ? "Listo · Acerque su rostro o muestre su Carnet QR" : "QR activo · Cargando IA facial...", iaLista ? "ok" : "");
       } catch (err) {
         diag.camara = "ERROR: " + err.message;
         setPill("❌ Sin acceso a cámara: " + err.message, "err");
@@ -790,12 +774,10 @@
       encenderCamara();
     }
 
-    /* ================= MOTOR QR (NATIVO + JSQR + ZXING EN 4 PASADAS) ================= */
+    /* ================= QR LIGERO Y DE ALTO CONTRASTE ================= */
     function inicializarQr() {
       try {
-        if ("BarcodeDetector" in window) {
-          detectorNativoQr = new BarcodeDetector({ formats: ["qr_code"] });
-        }
+        if ("BarcodeDetector" in window) detectorNativoQr = new BarcodeDetector({ formats: ["qr_code"] });
       } catch (e) { detectorNativoQr = null; }
 
       try {
@@ -831,100 +813,109 @@
       return (soloDig.length >= 8 && soloDig.length <= 15) ? soloDig : "";
     }
 
+    // Estira contraste directamente en píxeles (funciona en cuartos oscuros y sin depender de CSS filter)
+    function estirarContrasteImgData(imgData) {
+      const d = imgData.data;
+      let minL = 255, maxL = 0;
+      for (let i = 0; i < d.length; i += 16) {
+        const lum = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+        if (lum < minL) minL = lum;
+        if (lum > maxL) maxL = lum;
+      }
+      const rango = Math.max(24, maxL - minL);
+      const factor = 255 / rango;
+      for (let i = 0; i < d.length; i += 4) {
+        const lum = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+        let v = (lum - minL) * factor;
+        if (v < 0) v = 0;
+        else if (v > 255) v = 255;
+        d[i] = d[i + 1] = d[i + 2] = v;
+      }
+      return imgData;
+    }
+
     const canvasQr = document.createElement("canvas");
     const ctxQr = canvasQr.getContext("2d", { willReadFrequently: true });
     let pasoQrIdx = 0;
-
-    async function decodificarCanvasQr(c, ctx) {
-      if (detectorNativoQr) {
-        try {
-          const dets = await detectorNativoQr.detect(c);
-          if (dets && dets.length && dets[0].rawValue) return dets[0].rawValue;
-        } catch (e) {}
-      }
-      if (typeof jsQR === "function") {
-        try {
-          const imgData = ctx.getImageData(0, 0, c.width, c.height);
-          const code = jsQR(imgData.data, c.width, c.height, { inversionAttempts: "attemptBoth" });
-          if (code && code.data) return code.data;
-        } catch (e) {}
-      }
-      if (lectorZxing) {
-        try {
-          const res = lectorZxing.decodeFromCanvas(c);
-          if (res) return (typeof res.getText === "function") ? res.getText() : (res.text || "");
-        } catch (e) {}
-      }
-      return "";
-    }
 
     async function bucleQr() {
       if (qrListo && !procesandoMarca && videoEl.readyState >= 2 && videoEl.videoWidth > 0) {
         const vw = videoEl.videoWidth;
         const vh = videoEl.videoHeight;
-        pasoQrIdx = (pasoQrIdx + 1) % 4;
+        pasoQrIdx = (pasoQrIdx + 1) % 3;
 
         try {
-          ctxQr.save();
-          ctxQr.filter = "none";
-          ctxQr.setTransform(1, 0, 0, 1, 0, 0);
+          let textoQr = "";
 
           if (pasoQrIdx === 0) {
-            // Pasada 1: encuadre completo (hasta 920px)
-            const esc = Math.min(1, 920 / Math.max(vw, vh));
+            // Pasada 1 (rápida): centro 68% a 640px ancho + jsQR / BarcodeDetector
+            const cw = Math.round(vw * 0.68);
+            const ch = Math.round(vh * 0.68);
+            const sx = Math.round((vw - cw) / 2);
+            const sy = Math.round((vh - ch) / 2);
+            canvasQr.width = 560;
+            canvasQr.height = Math.round(560 * (ch / cw));
+            ctxQr.drawImage(videoEl, sx, sy, cw, ch, 0, 0, canvasQr.width, canvasQr.height);
+
+            if (detectorNativoQr) {
+              try {
+                const dets = await detectorNativoQr.detect(canvasQr);
+                if (dets && dets.length && dets[0].rawValue) textoQr = dets[0].rawValue;
+              } catch (e) {}
+            }
+            if (!textoQr && typeof jsQR === "function") {
+              const id1 = ctxQr.getImageData(0, 0, canvasQr.width, canvasQr.height);
+              const c1 = jsQR(id1.data, canvasQr.width, canvasQr.height, { inversionAttempts: "attemptBoth" });
+              if (c1 && c1.data) textoQr = c1.data;
+            }
+          } else if (pasoQrIdx === 1) {
+            // Pasada 2: zoom central 46% + estiramiento de contraste en píxeles + jsQR
+            const cw = Math.round(vw * 0.46);
+            const ch = Math.round(vh * 0.46);
+            const sx = Math.round((vw - cw) / 2);
+            const sy = Math.round((vh - ch) / 2);
+            canvasQr.width = 440;
+            canvasQr.height = Math.round(440 * (ch / cw));
+            ctxQr.drawImage(videoEl, sx, sy, cw, ch, 0, 0, canvasQr.width, canvasQr.height);
+
+            const id2 = estirarContrasteImgData(ctxQr.getImageData(0, 0, canvasQr.width, canvasQr.height));
+            ctxQr.putImageData(id2, 0, 0);
+            if (typeof jsQR === "function") {
+              const c2 = jsQR(id2.data, canvasQr.width, canvasQr.height, { inversionAttempts: "attemptBoth" });
+              if (c2 && c2.data) textoQr = c2.data;
+            }
+          } else {
+            // Pasada 3: encuadre completo ligero (560px) con ZXing
+            const esc = Math.min(1, 560 / Math.max(vw, vh));
             canvasQr.width = Math.round(vw * esc);
             canvasQr.height = Math.round(vh * esc);
             ctxQr.drawImage(videoEl, 0, 0, canvasQr.width, canvasQr.height);
-          } else if (pasoQrIdx === 1) {
-            // Pasada 2: recorte central 64% a resolución nativa
-            const cw = Math.round(vw * 0.64);
-            const ch = Math.round(vh * 0.64);
-            const sx = Math.round((vw - cw) / 2);
-            const sy = Math.round((vh - ch) / 2);
-            canvasQr.width = cw;
-            canvasQr.height = ch;
-            ctxQr.drawImage(videoEl, sx, sy, cw, ch, 0, 0, cw, ch);
-          } else if (pasoQrIdx === 2) {
-            // Pasada 3: zoom central 42% con alto contraste para carnets plastificados
-            const cw = Math.round(vw * 0.42);
-            const ch = Math.round(vh * 0.42);
-            const sx = Math.round((vw - cw) / 2);
-            const sy = Math.round((vh - ch) / 2);
-            canvasQr.width = 520;
-            canvasQr.height = Math.round(520 * (ch / cw));
-            ctxQr.imageSmoothingEnabled = false;
-            ctxQr.filter = "grayscale(100%) contrast(175%) brightness(108%)";
-            ctxQr.drawImage(videoEl, sx, sy, cw, ch, 0, 0, canvasQr.width, canvasQr.height);
-          } else {
-            // Pasada 4: recorte central espejado por si la cámara invierte el flujo raw
-            const cw = Math.round(vw * 0.62);
-            const ch = Math.round(vh * 0.62);
-            const sx = Math.round((vw - cw) / 2);
-            const sy = Math.round((vh - ch) / 2);
-            canvasQr.width = cw;
-            canvasQr.height = ch;
-            ctxQr.translate(cw, 0);
-            ctxQr.scale(-1, 1);
-            ctxQr.drawImage(videoEl, sx, sy, cw, ch, 0, 0, cw, ch);
+            if (lectorZxing) {
+              try {
+                const rz = lectorZxing.decodeFromCanvas(canvasQr);
+                if (rz) textoQr = (typeof rz.getText === "function") ? rz.getText() : (rz.text || "");
+              } catch (e) {}
+            }
           }
-          ctxQr.restore();
 
-          const textoQr = await decodificarCanvasQr(canvasQr, ctxQr);
           if (textoQr) {
+            diag.ultimoQrCrudo = textoQr.slice(0, 80);
             const dniQr = extraerDniDeTextoQr(textoQr);
-            diag.ultimaDeteccion = "QR: " + (dniQr || textoQr.slice(0, 40));
+            diag.ultimaDeteccion = "QR DNI: " + (dniQr || "sin DNI");
             actualizarDiagnostico();
             if (dniQr) {
               setPill("📷 Carnet QR leído: " + dniQr, "ok");
               await registrarMarca(dniQr, "CARNET_QR");
+            } else {
+              setPill("⚠️ QR leído sin DNI válido", "warn");
             }
           }
         } catch (e) {}
       }
-      setTimeout(bucleQr, 105);
+      setTimeout(bucleQr, 160);
     }
 
-    /* ================= MOTOR FACIAL 128-D (FACE-API + AUTO-FALLBACK CPU) ================= */
+    /* ================= MOTOR FACIAL LIGERO (TINY + 128D) ================= */
     async function cargarPesosFaceApi() {
       if (typeof faceapi === "undefined") {
         throw new Error("Librería face-api no cargó del CDN");
@@ -936,17 +927,18 @@
           diag.ia = "descargando modelos (" + (i + 1) + "/" + MODEL_URLS.length + ")...";
           actualizarDiagnostico();
           await Promise.all([
-            faceapi.nets.ssdMobilenetv1.loadFromUri(base),
+            faceapi.nets.tinyFaceDetector.loadFromUri(base),
             faceapi.nets.faceLandmark68Net.loadFromUri(base),
             faceapi.nets.faceRecognitionNet.loadFromUri(base)
           ]);
-          // Calentamiento seguro para verificar WebGL y caer a CPU si se congela
+          modeloBaseUrl = base;
+
           const dummy = document.createElement("canvas");
           dummy.width = 96;
           dummy.height = 96;
           try {
             await Promise.race([
-              faceapi.detectSingleFace(dummy, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 })),
+              faceapi.detectSingleFace(dummy, new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.5 })),
               new Promise((_, rej) => setTimeout(() => rej(new Error("WebGL timeout")), 3000))
             ]);
             backendTf = (faceapi.tf && faceapi.tf.getBackend) ? faceapi.tf.getBackend() : "webgl";
@@ -976,7 +968,6 @@
       let mejor = null;
       let mejorDist = 999;
       let segundaDist = 999;
-
       for (let i = 0; i < alumnosConVector.length; i++) {
         const alu = alumnosConVector[i];
         const dist = distanciaEuclidiana(descriptor, alu.vec);
@@ -991,46 +982,69 @@
       return { mejor, mejorDist, segundaDist };
     }
 
+    // Realza brillo solo en el canvas oculto si el ambiente está muy oscuro
+    function normalizarBrilloCanvas(ctx, w, h) {
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const d = imgData.data;
+      let suma = 0, muestras = 0;
+      for (let i = 0; i < d.length; i += 32) {
+        suma += (d[i] + d[i + 1] + d[i + 2]) / 3;
+        muestras++;
+      }
+      const media = muestras ? (suma / muestras) : 128;
+      if (media < 70) {
+        const mult = Math.min(2.6, 105 / Math.max(16, media));
+        for (let i = 0; i < d.length; i += 4) {
+          d[i] = Math.min(255, d[i] * mult);
+          d[i + 1] = Math.min(255, d[i + 1] * mult);
+          d[i + 2] = Math.min(255, d[i + 2] * mult);
+        }
+        ctx.putImageData(imgData, 0, 0);
+      }
+      return media;
+    }
+
     const canvasFace = document.createElement("canvas");
-    const ctxFace = canvasFace.getContext("2d");
+    const ctxFace = canvasFace.getContext("2d", { willReadFrequently: true });
     const canvasFaceEsp = document.createElement("canvas");
     const ctxFaceEsp = canvasFaceEsp.getContext("2d");
 
     async function bucleFacial() {
-      if (iaLista && !procesandoMarca && videoEl.readyState >= 2 && videoEl.videoWidth > 0) {
+      if (iaLista && !procesandoMarca && !indexandoAhora && videoEl.readyState >= 2 && videoEl.videoWidth > 0) {
         try {
           const vw = videoEl.videoWidth;
           const vh = videoEl.videoHeight;
-          const esc = Math.min(1, 480 / Math.max(vw, vh));
+          const esc = Math.min(1, 360 / Math.max(vw, vh));
           canvasFace.width = Math.round(vw * esc);
           canvasFace.height = Math.round(vh * esc);
           ctxFace.drawImage(videoEl, 0, 0, canvasFace.width, canvasFace.height);
+          const luma = normalizarBrilloCanvas(ctxFace, canvasFace.width, canvasFace.height);
 
+          const optsTiny = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.28 });
           const det = await faceapi
-            .detectSingleFace(canvasFace, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.34 }))
+            .detectSingleFace(canvasFace, optsTiny)
             .withFaceLandmarks()
             .withFaceDescriptor();
 
           if (!det) {
             setOvalo("");
             if (!procesandoMarca) {
-              setPill("Listo · Acerque su rostro al óvalo o muestre su Carnet QR", "");
+              setPill(
+                luma < 32
+                  ? "💡 Poca luz · Encienda luz o acerque su Carnet QR"
+                  : "Listo · Acerque su rostro al óvalo o muestre su Carnet QR",
+                luma < 32 ? "warn" : ""
+              );
             }
           } else {
             setOvalo("escaner");
             if (alumnosConVector.length === 0) {
               diag.ultimaDeteccion = "Rostro visto pero 0 vectores v5 listos";
               setOvalo("alerta");
-              setPill(
-                pendientesIndexar.length > 0
-                  ? "Rostro detectado · Indexando fotos (" + pendientesIndexar.length + " pendientes) o use QR"
-                  : "Rostro detectado · Sin fotos indexadas (use Carnet QR)",
-                "warn"
-              );
+              setPill("Rostro detectado · 0 rostros indexados (revise ⚙️ o use QR)", "warn");
             } else {
               let res = buscarMejorCoincidencia(det.descriptor);
 
-              // Si está en zona límite, prueba espejo horizontal para coincidir con fotos tomadas en modo espejo
               if (res.mejorDist > 0.48 && res.mejorDist <= 0.68) {
                 canvasFaceEsp.width = canvasFace.width;
                 canvasFaceEsp.height = canvasFace.height;
@@ -1040,7 +1054,7 @@
                 ctxFaceEsp.drawImage(canvasFace, 0, 0);
                 ctxFaceEsp.restore();
                 const detEsp = await faceapi
-                  .detectSingleFace(canvasFaceEsp, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.32 }))
+                  .detectSingleFace(canvasFaceEsp, optsTiny)
                   .withFaceLandmarks()
                   .withFaceDescriptor();
                 if (detEsp) {
@@ -1058,7 +1072,7 @@
               if (res.mejor && res.mejorDist <= UMBRAL_DISTANCIA && separacionOk) {
                 const ahora = Date.now();
                 const rapido = res.mejorDist <= 0.48;
-                if (ultimoCandidato.dni === res.mejor.dni && (ahora - ultimoCandidato.ts) < 1600) {
+                if (ultimoCandidato.dni === res.mejor.dni && (ahora - ultimoCandidato.ts) < 1800) {
                   ultimoCandidato.cuenta++;
                   ultimoCandidato.ts = ahora;
                 } else {
@@ -1073,10 +1087,7 @@
                 }
               } else {
                 setOvalo("alerta");
-                setPill(
-                  "👤 Rostro detectado (" + simPct + "%) · Acérquese más o pase Carnet QR",
-                  "warn"
-                );
+                setPill("👤 Rostro detectado (" + simPct + "%) · No coincide o use Carnet QR", "warn");
               }
             }
           }
@@ -1084,10 +1095,10 @@
           diag.ultimaDeteccion = "Error frame: " + errFace.message;
         }
       }
-      setTimeout(bucleFacial, 140);
+      setTimeout(bucleFacial, 260);
     }
 
-    /* ================= INDEXACIÓN AUTOMÁTICA DE FOTOS EN SEGUNDO PLANO ================= */
+    /* ================= INDEXACIÓN DE FOTOS CON DIAGNÓSTICO REAL ================= */
     const canvasIdx = document.createElement("canvas");
     const ctxIdx = canvasIdx.getContext("2d");
 
@@ -1096,59 +1107,73 @@
       img.crossOrigin = "anonymous";
       await new Promise((res, rej) => {
         img.onload = res;
-        img.onerror = () => rej(new Error("Imagen ilegible"));
+        img.onerror = () => rej(new Error("Imagen base64 inválida"));
         img.src = dataUrl;
       });
 
-      canvasIdx.width = 640;
-      canvasIdx.height = 640;
-      const esc = Math.min(540 / img.width, 540 / img.height);
+      canvasIdx.width = 512;
+      canvasIdx.height = 512;
+      const esc = Math.min(440 / img.width, 440 / img.height);
       const dw = Math.round(img.width * esc);
       const dh = Math.round(img.height * esc);
-      const dx = Math.round((640 - dw) / 2);
-      const dy = Math.round((640 - dh) / 2);
+      const dx = Math.round((512 - dw) / 2);
+      const dy = Math.round((512 - dh) / 2);
 
-      for (let pass = 0; pass < 2; pass++) {
-        ctxIdx.save();
-        ctxIdx.fillStyle = "#ffffff";
-        ctxIdx.fillRect(0, 0, 640, 640);
-        ctxIdx.filter = (pass === 1) ? "contrast(120%) brightness(106%)" : "none";
-        ctxIdx.drawImage(img, dx, dy, dw, dh);
-        ctxIdx.restore();
+      ctxIdx.fillStyle = "#ffffff";
+      ctxIdx.fillRect(0, 0, 512, 512);
+      ctxIdx.drawImage(img, dx, dy, dw, dh);
 
-        const det = await faceapi
-          .detectSingleFace(canvasIdx, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.25 }))
-          .withFaceLandmarks()
-          .withFaceDescriptor();
-        if (det && det.descriptor) {
-          return vectorToB64(det.descriptor);
-        }
+      const det1 = await faceapi
+        .detectSingleFace(canvasIdx, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.20 }))
+        .withFaceLandmarks()
+        .withFaceDescriptor();
+      if (det1 && det1.descriptor) return vectorToB64(det1.descriptor);
+
+      // Respaldo con ssdMobilenetv1 bajo demanda solo si Tiny no detectó
+      if (!ssdCargado) {
+        await faceapi.nets.ssdMobilenetv1.loadFromUri(modeloBaseUrl);
+        ssdCargado = true;
       }
+      const det2 = await faceapi
+        .detectSingleFace(canvasIdx, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.22 }))
+        .withFaceLandmarks()
+        .withFaceDescriptor();
+      if (det2 && det2.descriptor) return vectorToB64(det2.descriptor);
+
       return null;
     }
 
     async function indexarPendientesEnSegundoPlano() {
       if (!iaLista || indexandoAhora || pendientesIndexar.length === 0) return;
       indexandoAhora = true;
-      let total = pendientesIndexar.length;
-      let procesados = 0;
+      const total = pendientesIndexar.length;
+      let proc = 0, cntOk = 0, cntSinRostro = 0, cntErrFoto = 0, cntErrGuardar = 0;
 
       while (pendientesIndexar.length > 0) {
         const alu = pendientesIndexar.shift();
-        procesados++;
-        document.getElementById("subConexion").textContent =
-          "Auto-indexando IA (" + procesados + "/" + total + ")...";
+        proc++;
+        document.getElementById("subConexion").textContent = "Indexando IA (" + proc + "/" + total + ")...";
 
         try {
           const fotoRes = await llamarGas("fotoDrive", { url: alu.fotoUrl, fotoUrl: alu.fotoUrl });
-          if (fotoRes && fotoRes.status === "success" && fotoRes.base64) {
-            const vecStr = await extraerDescriptorDeFotoBase64(fotoRes.base64);
+          const b64 = fotoRes && (fotoRes.base64 || fotoRes.dataUrl || fotoRes.imagen || fotoRes.foto);
+
+          if (!fotoRes || fotoRes.status !== "success" || !b64) {
+            cntErrFoto++;
+            diag.ultimaFotoError = (fotoRes && fotoRes.message) ? fotoRes.message : ("Sin imagen en fotoDrive: " + JSON.stringify(fotoRes || {}).slice(0, 80));
+          } else {
+            const vecStr = await extraerDescriptorDeFotoBase64(b64);
+            if (!vecStr) cntSinRostro++;
             const payloadVec = vecStr || JSON.stringify({ v: 5, err: "NO_FACE", url: alu.fotoUrl });
             const saveRes = await llamarGas("guardarVector", { dni: alu.dni, vector: payloadVec });
 
-            if (vecStr && saveRes && saveRes.status === "success") {
+            if (!saveRes || saveRes.status !== "success") {
+              cntErrGuardar++;
+              diag.ultimoErrorApi = "guardarVector: " + ((saveRes && saveRes.message) || JSON.stringify(saveRes || {}).slice(0, 80));
+            } else if (vecStr) {
               const f32 = parsearVectorV5(vecStr);
               if (f32) {
+                cntOk++;
                 const dniLim = normalizarDni(alu.dni);
                 if (!alumnosConVector.some(x => x.dni === dniLim)) {
                   alumnosConVector.push({
@@ -1163,15 +1188,16 @@
                 }
               }
             }
-          } else if (fotoRes && fotoRes.message) {
-            diag.ultimaFotoError = fotoRes.message;
           }
         } catch (errIdx) {
+          cntErrFoto++;
           diag.ultimaFotoError = errIdx.message;
         }
+
+        diag.detalleIndexado = cntOk + " OK | " + cntSinRostro + " sin rostro | " + cntErrFoto + " errFoto | " + cntErrGuardar + " errGuardar";
         renderizarContadoresYBitacora();
         actualizarDiagnostico();
-        await new Promise(r => setTimeout(r, 120));
+        await new Promise(r => setTimeout(r, 150));
       }
 
       indexandoAhora = false;
@@ -1184,6 +1210,7 @@
     function forzarReindexado() {
       pendientesIndexar = alumnosBase.filter(a => a.fotoUrl);
       alumnosConVector = [];
+      diag.detalleIndexado = "reiniciado...";
       cerrarModales();
       indexarPendientesEnSegundoPlano();
     }
@@ -1219,9 +1246,7 @@
       if (!dni || procesandoMarca) return;
 
       const ahora = Date.now();
-      if (cooldownLocal[dni] && (ahora - cooldownLocal[dni]) < 8000) {
-        return;
-      }
+      if (cooldownLocal[dni] && (ahora - cooldownLocal[dni]) < 8000) return;
       cooldownLocal[dni] = ahora;
       procesandoMarca = true;
 
@@ -1253,13 +1278,9 @@
           const pNom = primerNombreTitulo(nombreReal);
           const est = String(res.estado || res.tipo || "INGRESO").toUpperCase();
 
-          if (est.indexOf("SALIDA") !== -1) {
-            hablar("Hasta luego " + pNom);
-          } else if (est.indexOf("TARDE") !== -1) {
-            hablar("Hola " + pNom + ", llegó tarde");
-          } else {
-            hablar("Hola " + pNom);
-          }
+          if (est.indexOf("SALIDA") !== -1) hablar("Hasta luego " + pNom);
+          else if (est.indexOf("TARDE") !== -1) hablar("Hola " + pNom + ", llegó tarde");
+          else hablar("Hola " + pNom);
 
           mostrarTarjetaResultado({
             nombre: nombreReal,
@@ -1298,7 +1319,6 @@
       registrarMarca(dni, "MANUAL");
     }
 
-    /* ================= ARRANQUE INDEPENDIENTE ================= */
     (async function iniciarKiosco() {
       inicializarQr();
       await encenderCamara();
