@@ -1037,27 +1037,25 @@
         actualizarDiag();
       }
 
-      // Filtro de nitidez 3x3 + contraste adaptativo para códigos QR pequeños o levemente desenfocados
-      function enfocarYContrastar(srcData, dstData, w, h) {
-        var s = srcData.data;
-        var d = dstData.data;
-        for (var y = 1; y < h - 1; y++) {
-          for (var x = 1; x < w - 1; x++) {
-            var idx = (y * w + x) * 4;
-            var c = ((s[idx] * 77 + s[idx + 1] * 150 + s[idx + 2] * 29) >> 8);
-            var u = ((s[idx - w * 4] * 77 + s[idx - w * 4 + 1] * 150 + s[idx - w * 4 + 2] * 29) >> 8);
-            var dn = ((s[idx + w * 4] * 77 + s[idx + w * 4 + 1] * 150 + s[idx + w * 4 + 2] * 29) >> 8);
-            var lf = ((s[idx - 4] * 77 + s[idx - 3] * 150 + s[idx - 2] * 29) >> 8);
-            var rg = ((s[idx + 4] * 77 + s[idx + 5] * 150 + s[idx + 6] * 29) >> 8);
-            var sharp = c * 5 - (u + dn + lf + rg);
-            sharp = Math.round((sharp - 128) * 1.35 + 128);
-            if (sharp < 0) sharp = 0;
-            else if (sharp > 255) sharp = 255;
-            d[idx] = d[idx + 1] = d[idx + 2] = sharp;
-            d[idx + 3] = 255;
-          }
+      function estirarContrasteSuave(imgData) {
+        var d = imgData.data;
+        var min = 255, max = 0;
+        for (var i = 0; i < d.length; i += 16) {
+          var l = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+          if (l < min) min = l;
+          if (l > max) max = l;
         }
-        return dstData;
+        var range = max - min;
+        if (range < 20) return imgData;
+        var scale = 255 / range;
+        for (var j = 0; j < d.length; j += 4) {
+          var lum = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
+          var v = Math.round((lum - min) * scale);
+          if (v < 0) v = 0;
+          else if (v > 255) v = 255;
+          d[j] = d[j + 1] = d[j + 2] = v;
+        }
+        return imgData;
       }
 
       function decodificarJsQr(imgData) {
@@ -1078,11 +1076,7 @@
           }
           var source = new window.ZXing.RGBLuminanceSource(lum, w, h);
           var bitmap = new window.ZXing.BinaryBitmap(new window.ZXing.HybridBinarizer(source));
-          var hints = new Map();
-          if (window.ZXing.DecodeHintType && window.ZXing.DecodeHintType.TRY_HARDER) {
-            hints.set(window.ZXing.DecodeHintType.TRY_HARDER, true);
-          }
-          var res = estado.zxingReader.decode(bitmap, hints);
+          var res = estado.zxingReader.decode(bitmap);
           return res && res.getText ? String(res.getText() || "") : "";
         } catch (_) { return ""; }
       }
@@ -1094,10 +1088,9 @@
         var vw = video.videoWidth;
         var vh = video.videoHeight;
         var texto = "";
-        estado.qrTick = (estado.qrTick + 1) % 3;
+        estado.qrTick = (estado.qrTick + 1) % 4;
 
         try {
-          // 1) Native BarcodeDetector directo sobre el video completo
           if (estado.bdDetector) {
             try {
               var hits = await estado.bdDetector.detect(video);
@@ -1105,9 +1098,9 @@
             } catch (_) {}
           }
 
-          // 2) Full frame nativo (hasta 1280px) con jsQR -> detecta QR en cualquier posición
-          if (!texto) {
-            var fw = Math.min(vw, 1280);
+          if (!texto && estado.qrTick === 0) {
+            // Pasada 0: cuadro completo liviano (640px) para QR en cualquier zona
+            var fw = Math.min(vw, 640);
             var fh = Math.round(vh * (fw / vw));
             if (qrFullCanvas.width !== fw || qrFullCanvas.height !== fh) {
               qrFullCanvas.width = fw;
@@ -1115,19 +1108,19 @@
             }
             qrFullCtx.drawImage(video, 0, 0, fw, fh);
             var fullImg = qrFullCtx.getImageData(0, 0, fw, fh);
-            texto = decodificarJsQr(fullImg);
+            texto = decodificarJsQr(fullImg) || decodificarZxing(fullImg);
           }
 
-          // 3) Zoom central suave (65% en tick 0, 42% en tick 1) + nitidez 3x3
-          if (!texto && (estado.qrTick === 0 || estado.qrTick === 1)) {
-            var factor = estado.qrTick === 0 ? 0.65 : 0.42;
+          if (!texto && (estado.qrTick === 1 || estado.qrTick === 2)) {
+            // Pasadas 1 y 2: zoom central suave (48% y 28%) para QR pequeños de 21mm
+            var factor = estado.qrTick === 1 ? 0.48 : 0.28;
             var side = Math.round(Math.min(vw, vh) * factor);
             var sx = Math.max(0, Math.round((vw - side) / 2));
             var sy = Math.max(0, Math.round((vh - side) / 2));
-            var sz = 560;
+            var sz = 500;
             if (qrRoiCanvas.width !== sz) {
-              qrRoiCanvas.width = sz; qrRoiCanvas.height = sz;
-              qrSharpCanvas.width = sz; qrSharpCanvas.height = sz;
+              qrRoiCanvas.width = sz;
+              qrRoiCanvas.height = sz;
             }
             qrRoiCtx.imageSmoothingEnabled = true;
             qrRoiCtx.imageSmoothingQuality = "high";
@@ -1139,22 +1132,19 @@
                 if (hitsRoi && hitsRoi.length > 0 && hitsRoi[0].rawValue) texto = hitsRoi[0].rawValue;
               } catch (_) {}
             }
-
             if (!texto) {
-              var roiRaw = qrRoiCtx.getImageData(0, 0, sz, sz);
-              texto = decodificarJsQr(roiRaw);
-
+              var roiImg = qrRoiCtx.getImageData(0, 0, sz, sz);
+              texto = decodificarJsQr(roiImg);
               if (!texto) {
-                var sharpDst = qrSharpCtx.createImageData(sz, sz);
-                enfocarYContrastar(roiRaw, sharpDst, sz, sz);
-                texto = decodificarJsQr(sharpDst) || decodificarZxing(sharpDst);
+                estirarContrasteSuave(roiImg);
+                texto = decodificarJsQr(roiImg) || decodificarZxing(roiImg);
               }
             }
           }
 
-          // 4) Respaldo espejo horizontal completo (tick 2)
-          if (!texto && estado.qrTick === 2) {
-            var mw = Math.min(vw, 900);
+          if (!texto && estado.qrTick === 3) {
+            // Pasada 3: respaldo en espejo horizontal por si el lente invierte la imagen
+            var mw = Math.min(vw, 640);
             var mh = Math.round(vh * (mw / vw));
             if (qrFlipCanvas.width !== mw || qrFlipCanvas.height !== mh) {
               qrFlipCanvas.width = mw;
@@ -1189,7 +1179,7 @@
 
       async function bucleQr() {
         await escanearQrFrame();
-        setTimeout(bucleQr, 120);
+        setTimeout(bucleQr, 160);
       }
 
       /* ====== RECONOCIMIENTO FACIAL (SsdMobilenetv1 = MISMO MODELO QUE INDEXADO) ====== */
