@@ -6,7 +6,6 @@
   <title>Kiosco Biométrico · C.E.M.G. Juan Lindo</title>
   <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
-  <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
   <style>
     :root {
       --bg: #050a18;
@@ -35,7 +34,7 @@
       -webkit-user-select: none;
     }
 
-    /* CÁMARA A PANTALLA COMPLETA (SIN RECUADRO LATERAL QUE LIMITE EL TAMAÑO) */
+    /* CÁMARA A PANTALLA COMPLETA FLUIDA */
     .cam-stage {
       position: fixed;
       inset: 0;
@@ -53,10 +52,12 @@
       height: 100%;
       object-fit: cover;
       background: #000;
+      will-change: transform;
+      transform: translateZ(0);
     }
 
     #camVideo.mirrored {
-      transform: scaleX(-1);
+      transform: scaleX(-1) translateZ(0);
     }
 
     .oval-wrap {
@@ -76,28 +77,23 @@
       max-width: 78%;
       border-radius: 50%;
       border: 2.5px dashed rgba(250, 204, 21, 0.82);
-      transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+      transition: border-color 0.18s ease;
     }
 
     .oval-guide.track {
       border-color: rgba(56, 189, 248, 0.95);
-      box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
     }
 
     .oval-guide.ok {
       border: 3.5px solid var(--green);
-      box-shadow: 0 0 28px rgba(34, 197, 94, 0.55);
-      transform: scale(1.02);
     }
 
     .oval-guide.warn {
       border: 3.5px solid var(--amber);
-      box-shadow: 0 0 28px rgba(245, 158, 11, 0.55);
     }
 
     .oval-guide.err {
       border: 3.5px solid var(--red);
-      box-shadow: 0 0 28px rgba(239, 68, 68, 0.55);
     }
 
     /* AVISO FLOTANTE DE MARCA SOBRE LA CÁMARA */
@@ -109,16 +105,15 @@
       z-index: 15;
       min-width: min(360px, 90vw);
       max-width: min(520px, 92vw);
-      background: rgba(11, 19, 38, 0.92);
+      background: rgba(11, 19, 38, 0.95);
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 10px 16px;
       text-align: center;
-      backdrop-filter: blur(8px);
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.2s ease, transform 0.2s ease;
+      transition: opacity 0.18s ease, transform 0.18s ease;
     }
 
     .toast-status.show {
@@ -126,9 +121,9 @@
       transform: translateX(-50%) translateY(0);
     }
 
-    .toast-status.ok { border-color: rgba(34, 197, 94, 0.85); background: rgba(16, 65, 38, 0.92); }
-    .toast-status.warn { border-color: rgba(245, 158, 11, 0.85); background: rgba(92, 42, 12, 0.92); }
-    .toast-status.err { border-color: rgba(239, 68, 68, 0.85); background: rgba(105, 22, 22, 0.92); }
+    .toast-status.ok { border-color: rgba(34, 197, 94, 0.9); background: rgba(16, 65, 38, 0.95); }
+    .toast-status.warn { border-color: rgba(245, 158, 11, 0.9); background: rgba(92, 42, 12, 0.95); }
+    .toast-status.err { border-color: rgba(239, 68, 68, 0.9); background: rgba(105, 22, 22, 0.95); }
 
     /* HUD OVERLAY: SOLO APARECE AL TOCAR LA PANTALLA */
     .cam-hud {
@@ -137,7 +132,7 @@
       z-index: 10;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.22s ease;
+      transition: opacity 0.2s ease;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -166,14 +161,13 @@
     }
 
     .pill {
-      background: rgba(15, 23, 42, 0.88);
+      background: rgba(15, 23, 42, 0.92);
       border: 1px solid var(--border);
       color: #e2e8f0;
       padding: 6px 12px;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 700;
-      backdrop-filter: blur(6px);
     }
 
     .hud-actions {
@@ -189,7 +183,7 @@
       padding: 0 12px;
       border-radius: 10px;
       border: 1px solid rgba(148, 163, 184, 0.35);
-      background: rgba(15, 23, 42, 0.9);
+      background: rgba(15, 23, 42, 0.94);
       color: #fff;
       font-size: 13px;
       font-weight: 700;
@@ -214,7 +208,7 @@
 
     .diag-bar {
       width: 100%;
-      background: rgba(2, 6, 23, 0.9);
+      background: rgba(2, 6, 23, 0.94);
       border: 1px solid rgba(148, 163, 184, 0.25);
       border-radius: 10px;
       padding: 6px 10px;
@@ -238,7 +232,7 @@
       gap: 10px;
       padding: 20px;
       text-align: center;
-      background: rgba(2, 6, 23, 0.92);
+      background: rgba(2, 6, 23, 0.94);
     }
 
     .cam-err-box.show { display: flex; }
@@ -269,7 +263,7 @@
       min-height: 0;
       overflow: hidden;
       transform: translateX(100%);
-      transition: transform 0.24s ease;
+      transition: transform 0.22s ease;
       box-shadow: -12px 0 34px rgba(0, 0, 0, 0.6);
     }
 
@@ -465,7 +459,7 @@
 
       <div class="hud-bottom" onclick="event.stopPropagation()">
         <span class="pill">Ubique su rostro en el óvalo o muestre el QR del carnet</span>
-        <div id="diagBar" class="diag-bar">v6.8 | Iniciando...</div>
+        <div id="diagBar" class="diag-bar">v6.9 | Iniciando...</div>
       </div>
     </div>
 
@@ -625,7 +619,6 @@
         pendientes: 0,
         sinRostro: 0,
         qrEngine: "-",
-        qrTick: 0,
         lastQrVal: "-",
         lastFaceInfo: "-",
         lastErr: "ninguno",
@@ -637,12 +630,9 @@
         streakTs: 0,
         hudTimer: null,
         statusTimer: null,
-        bdDetector: null,
-        zxingReader: null
+        bdDetector: null
       };
 
-      var qrCanvas = document.createElement("canvas");
-      var qrCtx = qrCanvas.getContext("2d", { willReadFrequently: true });
       var qrRoiCanvas = document.createElement("canvas");
       var qrRoiCtx = qrRoiCanvas.getContext("2d", { willReadFrequently: true });
       var faceCanvas = document.createElement("canvas");
@@ -661,16 +651,24 @@
       }
       if (cfg.gasUrl) guardarCfgLocal();
 
-      function actualizarDiag() {
+      function actualizarDiag(forzar) {
+        var stage = $("stageCam");
+        if (!forzar && stage && !stage.classList.contains("hud-visible")) return;
         var bar = $("diagBar");
         if (!bar) return;
         bar.textContent =
-          "v6.8 | Cám:" + estado.camInfo +
+          "v6.9 | Cám:" + estado.camInfo +
           " | IA(" + estado.iaDetector + "/" + estado.iaBackend + "):" + (estado.iaLista ? "OK" : "cargando") +
           " | Rostros:" + estado.rostrosListos +
           " | ÚltRostro:" + estado.lastFaceInfo +
           " | QR(" + estado.qrEngine + "):" + estado.lastQrVal +
           " | Err:" + estado.lastErr;
+      }
+
+      function esperarFrame() {
+        return new Promise(function (resolve) {
+          requestAnimationFrame(function () { resolve(); });
+        });
       }
 
       window.togglePanel = function (abrir) {
@@ -703,6 +701,7 @@
           if (estado.hudTimer) clearTimeout(estado.hudTimer);
         } else {
           stage.classList.add("hud-visible");
+          actualizarDiag(true);
           window.resetHudTimer();
         }
       };
@@ -1058,7 +1057,7 @@
         ejecutarRegistro(dni, "MANUAL");
       };
 
-      /* ====== LECTURA QR LIGERA (NO SATURA EL HILO DE RECONOCIMIENTO FACIAL) ====== */
+      /* ====== LECTURA QR SIN BLOQUEAR EL VIDEO ====== */
       function extraerDniDeQr(textoRaw) {
         var t = String(textoRaw || "").trim();
         if (!t) return "";
@@ -1086,83 +1085,42 @@
             }
           } catch (_) {}
         }
-        if (typeof window.ZXing !== "undefined" && window.ZXing.QRCodeReader) {
-          try { estado.zxingReader = new window.ZXing.QRCodeReader(); } catch (_) {}
+        if (estado.bdDetector) {
+          estado.qrEngine = "BD";
+        } else if (typeof window.jsQR === "function") {
+          estado.qrEngine = "jsQR";
+        } else {
+          estado.qrEngine = "ninguno";
         }
-        var activos = [];
-        if (estado.bdDetector) activos.push("BD");
-        if (typeof window.jsQR === "function") activos.push("jsQR");
-        if (estado.zxingReader) activos.push("ZX");
-        estado.qrEngine = activos.length ? activos.join("+") : "ninguno";
         actualizarDiag();
-      }
-
-      function decodificarJsQr(imgData) {
-        if (typeof window.jsQR !== "function") return "";
-        try {
-          var res = window.jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: "attemptBoth" });
-          return res && res.data ? String(res.data) : "";
-        } catch (_) { return ""; }
-      }
-
-      function decodificarZxing(imgData) {
-        if (!estado.zxingReader || typeof window.ZXing === "undefined") return "";
-        try {
-          var w = imgData.width, h = imgData.height, rgba = imgData.data;
-          var lum = new Uint8ClampedArray(w * h);
-          for (var i = 0, p = 0; i < rgba.length; i += 4, p++) {
-            lum[p] = (rgba[i] * 77 + rgba[i + 1] * 150 + rgba[i + 2] * 29) >> 8;
-          }
-          var source = new window.ZXing.RGBLuminanceSource(lum, w, h);
-          var bitmap = new window.ZXing.BinaryBitmap(new window.ZXing.HybridBinarizer(source));
-          var res = estado.zxingReader.decode(bitmap);
-          return res && res.getText ? String(res.getText() || "") : "";
-        } catch (_) { return ""; }
       }
 
       async function escanearQrFrame() {
         var video = $("camVideo");
         if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight || estado.registrando) return;
 
-        var vw = video.videoWidth;
-        var vh = video.videoHeight;
         var texto = "";
-        estado.qrTick = (estado.qrTick + 1) % 3;
-
         try {
-          // 1) BarcodeDetector nativo (hardware rápido, sin carga en CPU)
           if (estado.bdDetector) {
-            try {
-              var hits = await estado.bdDetector.detect(video);
-              if (hits && hits.length > 0 && hits[0].rawValue) texto = hits[0].rawValue;
-            } catch (_) {}
-          }
-
-          // 2) Respaldo jsQR en frame completo (640px)
-          if (!texto && estado.qrTick === 0) {
-            var fw = Math.min(vw, 640);
-            var fh = Math.round(vh * (fw / vw));
-            if (qrCanvas.width !== fw || qrCanvas.height !== fh) {
-              qrCanvas.width = fw;
-              qrCanvas.height = fh;
+            var hits = await estado.bdDetector.detect(video);
+            if (hits && hits.length > 0 && hits[0].rawValue) {
+              texto = hits[0].rawValue;
             }
-            qrCtx.drawImage(video, 0, 0, fw, fh);
-            texto = decodificarJsQr(qrCtx.getImageData(0, 0, fw, fh));
-          }
-
-          // 3) Recorte central para carnets (jsQR o ZXing alternados)
-          if (!texto && estado.qrTick > 0) {
-            var side = Math.round(Math.min(vw, vh) * 0.6);
+          } else if (typeof window.jsQR === "function") {
+            var vw = video.videoWidth;
+            var vh = video.videoHeight;
+            var side = Math.round(Math.min(vw, vh) * 0.65);
             var sx = Math.max(0, Math.round((vw - side) / 2));
             var sy = Math.max(0, Math.round((vh - side) / 2));
-            var sz = 480;
+            var sz = 420;
             if (qrRoiCanvas.width !== sz || qrRoiCanvas.height !== sz) {
               qrRoiCanvas.width = sz;
               qrRoiCanvas.height = sz;
             }
             qrRoiCtx.drawImage(video, sx, sy, side, side, 0, 0, sz, sz);
             var roiImg = qrRoiCtx.getImageData(0, 0, sz, sz);
-            texto = estado.qrTick === 1 ? decodificarJsQr(roiImg) : decodificarZxing(roiImg);
+            var res = window.jsQR(roiImg.data, sz, sz, { inversionAttempts: "dontInvert" });
+            if (res && res.data) texto = String(res.data);
           }
 
           if (texto) {
@@ -1185,10 +1143,10 @@
 
       async function bucleQr() {
         await escanearQrFrame();
-        setTimeout(bucleQr, 260);
+        setTimeout(bucleQr, estado.bdDetector ? 300 : 520);
       }
 
-      /* ====== RECONOCIMIENTO FACIAL (SsdMobilenetv1 = MISMO MODELO QUE INDEXADO) ====== */
+      /* ====== RECONOCIMIENTO FACIAL (SsdMobilenetv1 SIN AHOGAR EL VIDEO) ====== */
       async function cargarModelosIA() {
         if (typeof faceapi === "undefined") {
           estado.lastErr = "faceapi no cargó";
@@ -1264,7 +1222,7 @@
       async function detectarRostro(inputEl) {
         if (estado.iaDetector === "ssd") {
           return faceapi
-            .detectSingleFace(inputEl, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.36 }))
+            .detectSingleFace(inputEl, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.36, maxResults: 3 }))
             .withFaceLandmarks()
             .withFaceDescriptor();
         }
@@ -1278,8 +1236,9 @@
         try {
           var video = $("camVideo");
           if (estado.iaLista && estado.faceMatcher && !estado.registrando && video && video.readyState >= 2 && video.videoWidth > 0) {
+            await esperarFrame();
             var vw = video.videoWidth, vh = video.videoHeight;
-            var cw = 640, ch = Math.round(640 * (vh / vw));
+            var cw = 480, ch = Math.round(480 * (vh / vw));
             if (faceCanvas.width !== cw || faceCanvas.height !== ch) {
               faceCanvas.width = cw;
               faceCanvas.height = ch;
@@ -1324,7 +1283,7 @@
         } catch (errF) {
           estado.lastErr = "F:" + (errF.message || String(errF));
         }
-        setTimeout(bucleFacial, 240);
+        setTimeout(bucleFacial, 420);
       }
 
       function aplicarEspejoVideo() {
@@ -1344,8 +1303,9 @@
             audio: false,
             video: {
               facingMode: { ideal: cfg.facingMode },
-              width: { ideal: 1920, min: 640 },
-              height: { ideal: 1080, min: 480 }
+              width: { ideal: 1280, min: 640 },
+              height: { ideal: 720, min: 480 },
+              frameRate: { ideal: 30, min: 15 }
             }
           });
           estado.stream = stream;
