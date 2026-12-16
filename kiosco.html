@@ -6,6 +6,7 @@
   <title>Kiosco Biométrico · C.E.M.G. Juan Lindo</title>
   <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
   <style>
     :root {
       --bg: #050a18;
@@ -35,21 +36,33 @@
     }
 
     .app {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: minmax(0, 1.85fr) minmax(300px, 0.85fr);
+      gap: 10px;
+      padding: 10px;
+      background: var(--bg);
+    }
+
+    @media (max-width: 900px) {
+      .app {
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(0, 1.35fr) minmax(240px, 0.9fr);
+        padding: 6px;
+        gap: 6px;
+      }
+    }
+
+    /* PANTALLA DE CÁMARA LIMPIA */
+    .cam-stage {
       position: relative;
       width: 100%;
       height: 100%;
-      overflow: hidden;
-      background: #000;
-    }
-
-    /* CÁMARA AL 100% DE LA PANTALLA */
-    .cam-stage {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
+      border-radius: 16px;
       overflow: hidden;
       background: #020617;
+      border: 1px solid var(--border);
       cursor: pointer;
     }
 
@@ -60,11 +73,10 @@
       height: 100%;
       object-fit: cover;
       background: #000;
-      transform: translateZ(0);
     }
 
     #camVideo.mirrored {
-      transform: scaleX(-1) translateZ(0);
+      transform: scaleX(-1);
     }
 
     .oval-wrap {
@@ -78,74 +90,49 @@
     }
 
     .oval-guide {
-      height: 68%;
-      max-height: 520px;
+      height: 76%;
+      max-height: 540px;
       aspect-ratio: 3 / 4;
-      max-width: 80vw;
+      max-width: 82%;
       border-radius: 50%;
-      border: 2.5px dashed rgba(250, 204, 21, 0.8);
-      transition: border-color 0.18s ease, transform 0.18s ease;
+      border: 2.5px dashed rgba(250, 204, 21, 0.82);
+      transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
     }
 
-    .oval-guide.track { border-color: rgba(56, 189, 248, 0.95); }
-    .oval-guide.ok { border: 3.5px solid var(--green); transform: scale(1.02); }
-    .oval-guide.warn { border: 3.5px solid var(--amber); }
-    .oval-guide.err { border: 3.5px solid var(--red); }
-
-    /* AVISO FLOTANTE DE LECTURA SOBRE LA CÁMARA */
-    .cam-toast {
-      position: absolute;
-      left: 50%;
-      bottom: 22px;
-      transform: translateX(-50%);
-      width: min(440px, 90vw);
-      z-index: 12;
-      display: none;
-      background: rgba(11, 19, 38, 0.94);
-      border: 1.5px solid var(--border);
-      border-radius: 14px;
-      padding: 12px 16px;
-      pointer-events: none;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
-    }
-    .cam-toast.show { display: block; }
-    .cam-toast.ok { border-color: rgba(34, 197, 94, 0.85); background: rgba(14, 58, 34, 0.94); }
-    .cam-toast.warn { border-color: rgba(245, 158, 11, 0.9); background: rgba(92, 43, 12, 0.94); }
-    .cam-toast.err { border-color: rgba(239, 68, 68, 0.9); background: rgba(95, 19, 19, 0.94); }
-
-    /* BOTÓN DISCRETO PARA ABRIR PANEL/DNI */
-    .panel-fab {
-      position: absolute;
-      right: 14px;
-      bottom: 14px;
-      z-index: 15;
-      height: 40px;
-      padding: 0 14px;
-      border-radius: 999px;
-      border: 1px solid rgba(148, 163, 184, 0.35);
-      background: rgba(15, 23, 42, 0.78);
-      color: #e2e8f0;
-      font-size: 12px;
-      font-weight: 800;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
+    .oval-guide.track {
+      border-color: rgba(56, 189, 248, 0.95);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
     }
 
-    /* HUD SUPERIOR/INFERIOR SOLO AL TOCAR LA CÁMARA */
+    .oval-guide.ok {
+      border: 3.5px solid var(--green);
+      box-shadow: 0 0 28px rgba(34, 197, 94, 0.55);
+      transform: scale(1.02);
+    }
+
+    .oval-guide.warn {
+      border: 3.5px solid var(--amber);
+      box-shadow: 0 0 28px rgba(245, 158, 11, 0.55);
+    }
+
+    .oval-guide.err {
+      border: 3.5px solid var(--red);
+      box-shadow: 0 0 28px rgba(239, 68, 68, 0.55);
+    }
+
+    /* HUD OVERLAY: SOLO APARECE AL TOCAR LA PANTALLA */
     .cam-hud {
       position: absolute;
       inset: 0;
-      z-index: 16;
+      z-index: 10;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.2s ease;
+      transition: opacity 0.22s ease;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       padding: 12px;
-      background: linear-gradient(180deg, rgba(2, 6, 23, 0.48) 0%, transparent 24%, transparent 76%, rgba(2, 6, 23, 0.58) 100%);
+      background: linear-gradient(180deg, rgba(2, 6, 23, 0.45) 0%, transparent 24%, transparent 76%, rgba(2, 6, 23, 0.58) 100%);
     }
 
     .cam-stage.hud-visible .cam-hud {
@@ -153,20 +140,44 @@
       pointer-events: auto;
     }
 
-    .hud-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-    .hud-pills { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
 
     .pill {
-      background: rgba(15, 23, 42, 0.92);
+      background: rgba(15, 23, 42, 0.88);
       border: 1px solid var(--border);
       color: #e2e8f0;
       padding: 6px 12px;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 700;
+      backdrop-filter: blur(6px);
     }
 
-    .hud-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .pill.personal {
+      background: rgba(120, 53, 15, 0.9);
+      border-color: rgba(251, 191, 36, 0.55);
+      color: #fde68a;
+    }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
 
     .hud-btn {
       height: 38px;
@@ -174,7 +185,7 @@
       padding: 0 12px;
       border-radius: 10px;
       border: 1px solid rgba(148, 163, 184, 0.35);
-      background: rgba(15, 23, 42, 0.92);
+      background: rgba(15, 23, 42, 0.9);
       color: #fff;
       font-size: 13px;
       font-weight: 700;
@@ -185,13 +196,21 @@
       gap: 6px;
     }
 
-    .hud-btn.primary { background: #0284c7; border-color: #38bdf8; }
+    .hud-btn.primary {
+      background: #0284c7;
+      border-color: #38bdf8;
+    }
 
-    .hud-bottom { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .hud-bottom {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
 
     .diag-bar {
       width: 100%;
-      background: rgba(2, 6, 23, 0.92);
+      background: rgba(2, 6, 23, 0.9);
       border: 1px solid rgba(148, 163, 184, 0.25);
       border-radius: 10px;
       padding: 6px 10px;
@@ -215,66 +234,82 @@
       gap: 10px;
       padding: 20px;
       text-align: center;
-      background: rgba(2, 6, 23, 0.94);
+      background: rgba(2, 6, 23, 0.92);
     }
+
     .cam-err-box.show { display: flex; }
 
-    /* PANEL LATERAL DESLIZABLE (OCULTO POR DEFECTO) */
-    .sidebar-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 34;
-      background: rgba(2, 6, 23, 0.55);
-      display: none;
-    }
-    .sidebar-backdrop.open { display: block; }
-
+    /* PANEL DERECHO */
     .sidebar {
-      position: fixed;
-      top: 0;
-      right: 0;
-      bottom: 0;
-      width: min(370px, 92vw);
-      z-index: 35;
       background: var(--panel);
-      border-left: 1px solid var(--border);
-      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
       display: flex;
       flex-direction: column;
       gap: 10px;
+      min-height: 0;
       overflow: hidden;
-      transform: translateX(105%);
-      transition: transform 0.22s ease;
-      box-shadow: -10px 0 30px rgba(0, 0, 0, 0.65);
     }
-    .sidebar.open { transform: translateX(0); }
 
-    .side-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .side-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
     .school-title { font-size: 14px; font-weight: 800; color: #fff; }
     .school-sub { font-size: 11px; color: var(--muted); }
 
     .badge-base {
-      font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px;
-      background: rgba(15, 23, 42, 0.9); border: 1px solid var(--border); color: #cbd5e1; white-space: nowrap;
-    }
-
-    .close-side-btn {
-      width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border);
-      background: #1e293b; color: #fff; font-weight: 800; cursor: pointer; flex-shrink: 0;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+      white-space: nowrap;
     }
 
     .clock-box { text-align: center; padding: 4px 0; }
-    .clock-time { font-size: 28px; font-weight: 900; color: var(--blue); letter-spacing: 1px; line-height: 1.05; font-variant-numeric: tabular-nums; }
-    .clock-date { font-size: 11px; color: var(--muted); margin-top: 2px; text-transform: capitalize; }
+    .clock-time {
+      font-size: 30px;
+      font-weight: 900;
+      color: var(--blue);
+      letter-spacing: 1px;
+      line-height: 1.05;
+      font-variant-numeric: tabular-nums;
+    }
+    .clock-date {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+      text-transform: capitalize;
+    }
 
     .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 8px 6px; text-align: center; }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 6px;
+      text-align: center;
+    }
     .kpi-val { font-size: 20px; font-weight: 900; line-height: 1.1; }
     .kpi-lbl { font-size: 10px; font-weight: 700; color: var(--muted); margin-top: 3px; letter-spacing: 0.4px; }
 
     .status-card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-      padding: 10px 12px; min-height: 68px; display: flex; flex-direction: column; justify-content: center; gap: 3px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      min-height: 70px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
     }
     .status-card.ok { border-color: rgba(34, 197, 94, 0.7); background: rgba(20, 83, 45, 0.35); }
     .status-card.warn { border-color: rgba(245, 158, 11, 0.75); background: rgba(120, 53, 15, 0.35); }
@@ -286,21 +321,47 @@
 
     .manual-row { display: flex; gap: 6px; }
     .manual-row input {
-      flex: 1; min-width: 0; background: #060d1f; border: 1px solid var(--border);
-      border-radius: 10px; padding: 9px 11px; color: #fff; font-size: 13px; outline: none;
+      flex: 1;
+      min-width: 0;
+      background: #060d1f;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      color: #fff;
+      font-size: 13px;
+      outline: none;
     }
     .manual-row input:focus { border-color: var(--blue); }
     .manual-row button {
-      background: #1e293b; border: 1px solid var(--border); color: #fff;
-      font-weight: 700; font-size: 13px; padding: 0 14px; border-radius: 10px; cursor: pointer;
+      background: #1e293b;
+      border: 1px solid var(--border);
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 0 14px;
+      border-radius: 10px;
+      cursor: pointer;
     }
 
     .feed-list {
-      flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 2px;
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-right: 2px;
     }
+
     .feed-item {
-      background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(148, 163, 184, 0.14);
-      border-radius: 10px; padding: 8px 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
     }
     .feed-name { font-size: 12px; font-weight: 800; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .feed-meta { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -312,19 +373,37 @@
     .feed-time { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
     .modal-bg {
-      position: fixed; inset: 0; z-index: 50; background: rgba(2, 6, 23, 0.85);
-      display: none; align-items: center; justify-content: center; padding: 16px;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(2, 6, 23, 0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
     }
     .modal-bg.open { display: flex; }
 
     .modal-card {
-      width: 100%; max-width: 460px; background: #0f172a; border: 1px solid rgba(56, 189, 248, 0.4);
-      border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 12px;
+      width: 100%;
+      max-width: 460px;
+      background: #0f172a;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 16px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
     }
     .modal-card label { display: block; font-size: 12px; font-weight: 700; color: #cbd5e1; margin-bottom: 4px; }
     .modal-card input, .modal-card select {
-      width: 100%; background: #020617; border: 1px solid var(--border);
-      border-radius: 10px; padding: 9px 11px; color: #fff; font-size: 13px;
+      width: 100%;
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      color: #fff;
+      font-size: 13px;
     }
     .modal-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
   </style>
@@ -338,20 +417,11 @@
         <div id="ovalGuide" class="oval-guide"></div>
       </div>
 
-      <!-- AVISO FLOTANTE SOLO AL ESCANEAR -->
-      <div id="camToast" class="cam-toast">
-        <div id="toastTag" class="st-tag">ESPERANDO</div>
-        <div id="toastTitle" class="st-title"></div>
-        <div id="toastSub" class="st-sub"></div>
-      </div>
-
-      <!-- BOTÓN FLOTANTE DISCRETO PARA ABRIR PANEL / DNI MANUAL -->
-      <button type="button" id="btnAbrirPanel" class="panel-fab" onclick="event.stopPropagation(); toggleSidebar(true);">📋 Panel / DNI</button>
-
-      <!-- HUD QUE SOLO APARECE AL TOCAR LA CÁMARA -->
+      <!-- HUD QUE SOLO APARECE AL TOCAR LA PANTALLA -->
       <div id="camHud" class="cam-hud">
         <div class="hud-top">
           <div class="hud-pills" onclick="event.stopPropagation()">
+            <span id="pillTipo" class="pill">👨‍🎓 Estudiantes</span>
             <span id="pillModo" class="pill">Modo: AUTO</span>
             <span id="pillIA" class="pill">Iniciando cámara e IA...</span>
           </div>
@@ -376,18 +446,13 @@
       </div>
     </section>
 
-    <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
-
-    <aside id="sidebarPanel" class="sidebar">
+    <aside class="sidebar">
       <div class="side-head">
-        <div style="min-width:0;">
+        <div>
           <div class="school-title">C.E.M.G. JUAN LINDO</div>
           <div id="subInfo" class="school-sub">Año -- · Tablet Kiosco</div>
         </div>
-        <div style="display:flex;align-items:center;gap:6px;">
-          <span id="badgeBase" class="badge-base">0 rostros · 0 QR</span>
-          <button type="button" class="close-side-btn" onclick="toggleSidebar(false)">✕</button>
-        </div>
+        <span id="badgeBase" class="badge-base">0 rostros · 0 QR</span>
       </div>
 
       <div class="clock-box">
@@ -396,15 +461,24 @@
       </div>
 
       <div class="kpis">
-        <div class="kpi"><div id="kpiIn" class="kpi-val" style="color:#38bdf8;">0</div><div class="kpi-lbl">INGRESOS</div></div>
-        <div class="kpi"><div id="kpiOut" class="kpi-val" style="color:#c084fc;">0</div><div class="kpi-lbl">SALIDAS</div></div>
-        <div class="kpi"><div id="kpiInside" class="kpi-val" style="color:#34d399;">0</div><div class="kpi-lbl">EN CENTRO</div></div>
+        <div class="kpi">
+          <div id="kpiIn" class="kpi-val" style="color:#38bdf8;">0</div>
+          <div class="kpi-lbl">INGRESOS</div>
+        </div>
+        <div class="kpi">
+          <div id="kpiOut" class="kpi-val" style="color:#c084fc;">0</div>
+          <div class="kpi-lbl">SALIDAS</div>
+        </div>
+        <div class="kpi">
+          <div id="kpiInside" class="kpi-val" style="color:#34d399;">0</div>
+          <div class="kpi-lbl">EN CENTRO</div>
+        </div>
       </div>
 
       <div id="statusCard" class="status-card">
         <div id="stTag" class="st-tag">ESPERANDO MARCA</div>
         <div id="stTitle" class="st-title">Listo para escanear</div>
-        <div id="stSub" class="st-sub">Reconocimiento facial o Carnet QR</div>
+        <div id="stSub" class="st-sub">Reconocimiento facial de alta coincidencia o Carnet QR</div>
       </div>
 
       <form class="manual-row" onsubmit="registrarManual(event)">
@@ -426,6 +500,14 @@
       </div>
 
       <div>
+        <label for="cfgTipo">Población del Kiosco</label>
+        <select id="cfgTipo">
+          <option value="ESTUDIANTES">👨‍🎓 Estudiantes (Matrícula anual)</option>
+          <option value="PERSONAL">👔 Personal Institucional y Docentes</option>
+        </select>
+      </div>
+
+      <div>
         <label for="cfgModo">Modo de registro</label>
         <select id="cfgModo">
           <option value="AUTO">AUTO (Ingreso → Salida automático)</option>
@@ -435,7 +517,7 @@
       </div>
 
       <div>
-        <label for="cfgUmbral">Umbral facial (menor = más estricto, recomendado 0.46)</label>
+        <label for="cfgUmbral">Umbral facial (menor = más estricto, recomendado 0.50)</label>
         <input id="cfgUmbral" type="number" step="0.01" min="0.35" max="0.62" />
       </div>
 
@@ -458,14 +540,14 @@
   <script>
     (function () {
       var MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model";
-      var STORAGE_KEY = "cemg_kiosco_cfg_v68";
+      var STORAGE_KEY = "cemg_kiosco_cfg_v67";
 
       function recuperarGasUrlGuardada() {
         var qs = new URLSearchParams(window.location.search);
         var candParam = qs.get("gas") || qs.get("gasUrl") || qs.get("exec") || qs.get("url") || qs.get("api") || qs.get("apiUrl") || qs.get("backend") || qs.get("scriptUrl") || "";
         if (candParam && candParam.indexOf("script.google.com") !== -1) return candParam.trim();
 
-        var clavesConocidas = [STORAGE_KEY, "cemg_kiosco_cfg_v67", "cemg_kiosco_cfg_v66", "cemg_kiosco_cfg_v65", "cemg_kiosco_cfg_v6", "cemg_kiosco_cfg", "kiosco_cfg", "kioscoConfig", "CEMG_KIOSCO_URL", "kiosco_gas_url"];
+        var clavesConocidas = [STORAGE_KEY, "cemg_kiosco_cfg_v66", "cemg_kiosco_cfg_v65", "cemg_kiosco_cfg_v6", "cemg_kiosco_cfg", "kiosco_cfg", "kioscoConfig", "CEMG_KIOSCO_URL", "kiosco_gas_url"];
         for (var i = 0; i < clavesConocidas.length; i++) {
           try {
             var raw = localStorage.getItem(clavesConocidas[i]);
@@ -476,28 +558,38 @@
             if (u && String(u).indexOf("script.google.com") !== -1 && String(u).indexOf("reemplazar") === -1) return String(u).trim();
           } catch (_) {}
         }
+
+        try {
+          for (var k = 0; k < localStorage.length; k++) {
+            var val = localStorage.getItem(localStorage.key(k)) || "";
+            var m = val.match(/https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec/);
+            if (m && m[0] && m[0].indexOf("reemplazar") === -1) return m[0];
+          }
+        } catch (_) {}
         return "";
       }
 
       var qs = new URLSearchParams(window.location.search);
       var cfgGuardada = {};
-      try { cfgGuardada = JSON.parse(localStorage.getItem(STORAGE_KEY) || localStorage.getItem("cemg_kiosco_cfg_v67") || "{}"); } catch (_) {}
+      try { cfgGuardada = JSON.parse(localStorage.getItem(STORAGE_KEY) || localStorage.getItem("cemg_kiosco_cfg_v66") || localStorage.getItem("cemg_kiosco_cfg_v65") || "{}"); } catch (_) {}
 
       var urlRecuperada = recuperarGasUrlGuardada();
+      var tipoUrl = String(qs.get("tipo") || "").toUpperCase();
+      var tipoResuelto = (tipoUrl === "PERSONAL")
+        ? "PERSONAL"
+        : (tipoUrl ? "ESTUDIANTES" : ((qs.has("anio") && !qs.has("tipo")) ? "ESTUDIANTES" : (String(cfgGuardada.tipo || "").toUpperCase() === "PERSONAL" ? "PERSONAL" : "ESTUDIANTES")));
 
       var cfg = {
         gasUrl: urlRecuperada || "",
+        tipo: tipoResuelto,
         modo: String(qs.get("modo") || cfgGuardada.modo || "AUTO").toUpperCase(),
-        umbral: parseFloat(cfgGuardada.umbral || "0.46"),
+        umbral: parseFloat(cfgGuardada.umbral || "0.50"),
         facingMode: String(cfgGuardada.facingMode || "user"),
         espejo: cfgGuardada.espejo !== undefined ? !!cfgGuardada.espejo : (String(cfgGuardada.facingMode || "user") === "user"),
         voz: cfgGuardada.voz !== undefined ? !!cfgGuardada.voz : true,
         anio: String(qs.get("anio") || cfgGuardada.anio || "")
       };
-      if (isNaN(cfg.umbral) || cfg.umbral < 0.35 || cfg.umbral > 0.62) cfg.umbral = 0.46;
-
-      var esPersonal = (String(qs.get("tipo") || "").toUpperCase() === "PERSONAL") ||
-                       (cfg.gasUrl.toUpperCase().indexOf("TIPO=PERSONAL") !== -1);
+      if (isNaN(cfg.umbral) || cfg.umbral < 0.35 || cfg.umbral > 0.62) cfg.umbral = 0.50;
 
       var estado = {
         stream: null,
@@ -509,6 +601,8 @@
         basePorDni: {},
         faceMatcher: null,
         rostrosListos: 0,
+        pendientes: 0,
+        sinRostro: 0,
         qrEngine: "-",
         qrTick: 0,
         lastQrVal: "-",
@@ -522,13 +616,18 @@
         streakTs: 0,
         hudTimer: null,
         statusTimer: null,
-        bdDetector: null
+        bdDetector: null,
+        zxingReader: null
       };
 
-      var qrCanvas = document.createElement("canvas");
-      var qrCtx = qrCanvas.getContext("2d", { willReadFrequently: true });
+      var qrFullCanvas = document.createElement("canvas");
+      var qrFullCtx = qrFullCanvas.getContext("2d", { willReadFrequently: true });
       var qrRoiCanvas = document.createElement("canvas");
       var qrRoiCtx = qrRoiCanvas.getContext("2d", { willReadFrequently: true });
+      var qrSharpCanvas = document.createElement("canvas");
+      var qrSharpCtx = qrSharpCanvas.getContext("2d", { willReadFrequently: true });
+      var qrFlipCanvas = document.createElement("canvas");
+      var qrFlipCtx = qrFlipCanvas.getContext("2d", { willReadFrequently: true });
       var faceCanvas = document.createElement("canvas");
       var faceCtx = faceCanvas.getContext("2d", { willReadFrequently: true });
 
@@ -545,24 +644,32 @@
       }
       if (cfg.gasUrl) guardarCfgLocal();
 
-      window.toggleSidebar = function (abrir) {
-        var panel = $("sidebarPanel");
-        var back = $("sidebarBackdrop");
-        if (!panel || !back) return;
-        if (abrir) {
-          panel.classList.add("open");
-          back.classList.add("open");
-        } else {
-          panel.classList.remove("open");
-          back.classList.remove("open");
+      function actualizarUiTipo() {
+        var esPer = cfg.tipo === "PERSONAL";
+        var pill = $("pillTipo");
+        if (pill) {
+          pill.textContent = esPer ? "👔 Personal y Docentes" : "👨‍🎓 Estudiantes";
+          pill.className = "pill" + (esPer ? " personal" : "");
         }
-      };
+        var sub = $("subInfo");
+        if (sub) {
+          sub.textContent = esPer
+            ? "Personal Institucional · Tablet Kiosco"
+            : ("Año " + (cfg.anio || "--") + " · Tablet Kiosco");
+        }
+        var inp = $("inpManual");
+        if (inp) {
+          inp.inputMode = esPer ? "text" : "numeric";
+          inp.placeholder = esPer ? "DNI o ID (ej. DOC-01)..." : "DNI manual (sin guiones)...";
+        }
+      }
 
       function actualizarDiag() {
         var bar = $("diagBar");
         if (!bar) return;
         bar.textContent =
-          "v6.8 | Cám:" + estado.camInfo +
+          "v6.8 | Tipo:" + cfg.tipo +
+          " | Cám:" + estado.camInfo +
           " | IA(" + estado.iaDetector + "/" + estado.iaBackend + "):" + (estado.iaLista ? "OK" : "cargando") +
           " | Rostros:" + estado.rostrosListos +
           " | ÚltRostro:" + estado.lastFaceInfo +
@@ -570,10 +677,13 @@
           " | Err:" + estado.lastErr;
       }
 
+      /* ====== HUD LIMPIO (SOLO AL TOCAR LA PANTALLA) ====== */
       window.resetHudTimer = function () {
         if (estado.hudTimer) clearTimeout(estado.hudTimer);
         estado.hudTimer = setTimeout(function () {
-          if (!$("modalConfig").classList.contains("open")) $("stageCam").classList.remove("hud-visible");
+          if (!$("modalConfig").classList.contains("open")) {
+            $("stageCam").classList.remove("hud-visible");
+          }
         }, 6000);
       };
 
@@ -591,8 +701,11 @@
       window.toggleFullscreen = function (e) {
         if (e && e.stopPropagation) e.stopPropagation();
         try {
-          if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(function () {});
-          else document.exitFullscreen().catch(function () {});
+          if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(function () {});
+          } else {
+            document.exitFullscreen().catch(function () {});
+          }
         } catch (_) {}
       };
 
@@ -641,6 +754,7 @@
       setInterval(actualizarReloj, 1000);
       actualizarReloj();
 
+      /* ====== JSONP GAS ====== */
       function llamarGas(op, extraParams) {
         return new Promise(function (resolve, reject) {
           if (!cfg.gasUrl || cfg.gasUrl.indexOf("http") !== 0) {
@@ -651,7 +765,8 @@
           var params = new URLSearchParams();
           params.set("api", "kiosco");
           params.set("op", op);
-          if (cfg.anio) params.set("anio", cfg.anio);
+          params.set("tipo", cfg.tipo || "ESTUDIANTES");
+          if (cfg.anio && cfg.tipo !== "PERSONAL") params.set("anio", cfg.anio);
           if (extraParams) {
             Object.keys(extraParams).forEach(function (k) {
               if (extraParams[k] !== undefined && extraParams[k] !== null) {
@@ -697,48 +812,23 @@
         });
       }
 
-      function aplicarConfigServidor(srvCfg) {
-        if (!srvCfg) return;
-        var cambioUmbral = false;
-        if (!qs.get("modo") && srvCfg.modoOperacion) {
-          cfg.modo = String(srvCfg.modoOperacion).toUpperCase();
-          $("pillModo").textContent = "Modo: " + cfg.modo;
-        }
-        if (srvCfg.umbralFacial) {
-          var u = parseFloat(srvCfg.umbralFacial);
-          if (!isNaN(u) && u >= 0.35 && u <= 0.62 && Math.abs(u - cfg.umbral) > 0.001) {
-            cfg.umbral = u;
-            cambioUmbral = true;
-          }
-        }
-        if (cambioUmbral && estado.alumnos.length > 0) {
-          reconstruirMatcher(estado.alumnos);
-        }
-      }
-
       function aplicarResumenYBitacora(res) {
         if (!res) return;
-        if (res.tipo && String(res.tipo).toUpperCase() === "PERSONAL") esPersonal = true;
-        if (res.config) aplicarConfigServidor(res.config);
-
-        var r = res.resumen || res.conteoHoy || res;
+        var r = res.resumen || res;
         var ing = Number(r.ingresosHoy ?? r.ingresos ?? 0);
         var sal = Number(r.salidasHoy ?? r.salidas ?? 0);
-        var enc = r.enCentroHoy !== undefined ? Number(r.enCentroHoy) : (r.enCentro !== undefined ? Number(r.enCentro) : Math.max(0, ing - sal));
+        var enc = r.enCentroHoy !== undefined ? Number(r.enCentroHoy) : Math.max(0, ing - sal);
 
         $("kpiIn").textContent = String(ing);
         $("kpiOut").textContent = String(sal);
         $("kpiInside").textContent = String(enc);
-        $("btnAbrirPanel").textContent = "📋 " + ing + "/" + sal;
 
-        if (res.anio) {
+        if (res.anio && cfg.tipo !== "PERSONAL") {
           cfg.anio = String(res.anio);
-          $("subInfo").textContent = "Año " + res.anio + " · " + (esPersonal ? "Tablet Personal" : "Tablet Estudiantes");
         }
+        actualizarUiTipo();
 
-        var lista = Array.isArray(res.bitacoraHoy)
-          ? res.bitacoraHoy
-          : (res.conteoHoy && Array.isArray(res.conteoHoy.ultimos) ? res.conteoHoy.ultimos : (Array.isArray(res.bitacora) ? res.bitacora : null));
+        var lista = Array.isArray(res.bitacoraHoy) ? res.bitacoraHoy : (Array.isArray(res.bitacora) ? res.bitacora : null);
         if (!lista) return;
 
         var cont = $("feedList");
@@ -753,8 +843,10 @@
           var tipoTxt = tieneSalida ? "SALIDA" : (est.indexOf("SAL") !== -1 ? "SALIDA" : "INGRESO");
           var badgeCls = tipoTxt === "SALIDA" ? "out" : (est === "TARDANZA" ? "late" : "in");
           var horaShow = tieneSalida ? it.salida : (it.ingreso || it.hora || "--:--");
-          var detalle = [it.grado || it.cargo || it.curso || "", it.seccion || it.jornada || ""].filter(Boolean).join(" ");
-          var subTxt = [detalle, it.metodo || ""].filter(Boolean).join(" · ");
+          var info1 = cfg.tipo === "PERSONAL"
+            ? [it.cargo || "", it.categoria || ""].filter(Boolean).join(" · ")
+            : [it.grado || it.curso || "", it.seccion || ""].filter(Boolean).join(" ");
+          var subTxt = [info1, it.metodo || ""].filter(Boolean).join(" · ");
 
           return (
             '<div class="feed-item">' +
@@ -771,40 +863,66 @@
         }).join("");
       }
 
-      function registrarDniEnMapa(dniRaw, alum) {
-        var d = String(dniRaw || "").replace(/[^0-9]/g, "");
-        if (!d) return;
-        estado.basePorDni[d] = alum;
-        if (d.length < 13) estado.basePorDni[d.padStart(13, "0")] = alum;
-        var sinCero = d.replace(/^0+/, "");
-        if (sinCero) estado.basePorDni[sinCero] = alum;
+      function normalizarClaveLocal(raw) {
+        var s = String(raw || "").trim().toUpperCase();
+        if (!s) return "";
+        if (/[A-Z]/.test(s)) return s;
+        return s.replace(/[^0-9]/g, "");
       }
 
-      function buscarAlumnoLocal(dniRaw) {
-        var d = String(dniRaw || "").replace(/[^0-9]/g, "");
-        if (!d) return null;
-        return estado.basePorDni[d] || estado.basePorDni[d.padStart(13, "0")] || estado.basePorDni[d.replace(/^0+/, "")] || null;
+      function registrarDniEnMapa(claveRaw, reg) {
+        var rawUp = String(claveRaw || "").trim().toUpperCase();
+        if (!rawUp) return;
+        estado.basePorDni[rawUp] = reg;
+        var soloDig = rawUp.replace(/[^0-9]/g, "");
+        if (soloDig && !/[A-Z]/.test(rawUp)) {
+          estado.basePorDni[soloDig] = reg;
+          if (soloDig.length < 13) estado.basePorDni[soloDig.padStart(13, "0")] = reg;
+          var sinCero = soloDig.replace(/^0+/, "");
+          if (sinCero) estado.basePorDni[sinCero] = reg;
+        }
       }
 
-      function reconstruirMatcher(alumnos) {
-        estado.alumnos = Array.isArray(alumnos) ? alumnos : [];
+      function buscarRegistroLocal(claveRaw) {
+        var norm = normalizarClaveLocal(claveRaw);
+        if (!norm) return null;
+        if (estado.basePorDni[norm]) return estado.basePorDni[norm];
+        if (!/[A-Z]/.test(norm)) {
+          return estado.basePorDni[norm.padStart(13, "0")] || estado.basePorDni[norm.replace(/^0+/, "")] || null;
+        }
+        return null;
+      }
+
+      function reconstruirMatcher(registros) {
+        estado.alumnos = Array.isArray(registros) ? registros : [];
         estado.basePorDni = {};
         var descriptors = [];
+        var pend = 0, sinR = 0;
 
         estado.alumnos.forEach(function (a) {
-          var dni = String(a.dni || a.identidad || "").replace(/[^0-9]/g, "");
-          if (!dni) return;
-          registrarDniEnMapa(dni, a);
+          var clavePrincipal = normalizarClaveLocal(a.dni || a.identidad || a.idPersonal || a.id || "");
+          if (!clavePrincipal) return;
+          registrarDniEnMapa(clavePrincipal, a);
+          if (a.idPersonal) registrarDniEnMapa(a.idPersonal, a);
+          if (a.identidad) registrarDniEnMapa(a.identidad, a);
+
+          if (a.sinRostro) sinR++;
+          else if (a.tf && !a.tv) pend++;
+
           var vec = a.vec || a.d || a.vector;
           if (Array.isArray(vec) && vec.length === 128 && typeof faceapi !== "undefined") {
-            try { descriptors.push(new faceapi.LabeledFaceDescriptors(dni, [new Float32Array(vec)])); } catch (_) {}
+            try {
+              descriptors.push(new faceapi.LabeledFaceDescriptors(clavePrincipal, [new Float32Array(vec)]));
+            } catch (_) {}
           }
         });
 
         estado.rostrosListos = descriptors.length;
-        estado.faceMatcher = descriptors.length > 0 ? new faceapi.FaceMatcher(descriptors, cfg.umbral || 0.46) : null;
+        estado.pendientes = pend;
+        estado.sinRostro = sinR;
+        estado.faceMatcher = descriptors.length > 0 ? new faceapi.FaceMatcher(descriptors, cfg.umbral || 0.50) : null;
 
-        $("badgeBase").textContent = estado.rostrosListos + " rostros · " + estado.alumnos.length + (esPersonal ? " pers." : " QR");
+        $("badgeBase").textContent = estado.rostrosListos + " rostros · " + estado.alumnos.length + " QR";
         $("pillIA").textContent = (estado.iaLista ? "IA lista · " : "IA cargando · ") + estado.rostrosListos + " rostros · QR activo";
         actualizarDiag();
       }
@@ -818,20 +936,20 @@
         }
         try {
           var res = await llamarGas("base");
-          if (!res || res.ok === false || res.status === "error") throw new Error((res && res.message) || "Error cargando base");
-          if (res.config) aplicarConfigServidor(res.config);
-          reconstruirMatcher(res.alumnos || []);
+          if (!res || res.ok === false) throw new Error((res && res.message) || "Error cargando base");
+          reconstruirMatcher(res.alumnos || res.personal || []);
           aplicarResumenYBitacora(res);
           estado.lastErr = "ninguno";
         } catch (err) {
           estado.lastErr = err.message || String(err);
-          mostrarTarjeta("err", "ERROR DE BASE", "No sincronizó la base", estado.lastErr, "");
+          var lbl = cfg.tipo === "PERSONAL" ? "No sincronizó personal" : "No sincronizó alumnos";
+          mostrarTarjeta("err", "ERROR DE BASE", lbl, estado.lastErr, "");
         }
         actualizarDiag();
       }
 
       async function sincronizarEstadoVivo() {
-        if (!cfg.gasUrl || estado.registrando) return;
+        if (!cfg.gasUrl) return;
         try {
           var res = await llamarGas("estado");
           if (res && res.ok !== false) aplicarResumenYBitacora(res);
@@ -841,17 +959,11 @@
       function mostrarTarjeta(tipo, tag, titulo, sub, textoVoz) {
         var card = $("statusCard");
         var oval = $("ovalGuide");
-        var toast = $("camToast");
         card.className = "status-card " + (tipo || "");
         oval.className = "oval-guide " + (tipo || "");
         $("stTag").textContent = tag || "ESPERANDO MARCA";
         $("stTitle").textContent = titulo || "";
         $("stSub").textContent = sub || "";
-
-        toast.className = "cam-toast show " + (tipo || "");
-        $("toastTag").textContent = tag || "PROCESANDO";
-        $("toastTitle").textContent = titulo || "";
-        $("toastSub").textContent = sub || "";
 
         if (textoVoz) hablar(textoVoz);
         if (tipo === "ok") beep(true);
@@ -861,34 +973,35 @@
         estado.statusTimer = setTimeout(function () {
           card.className = "status-card";
           oval.className = "oval-guide";
-          toast.className = "cam-toast";
           $("stTag").textContent = "ESPERANDO MARCA";
           $("stTitle").textContent = "Listo para escanear";
-          $("stSub").textContent = "Reconocimiento facial o Carnet QR";
-        }, 3600);
+          $("stSub").textContent = "Reconocimiento facial de alta coincidencia o Carnet QR";
+        }, 3800);
       }
 
       function primerNombre(nombreCompleto) {
         var p = String(nombreCompleto || "").trim().split(/\s+/);
-        return p[0] || (esPersonal ? "Personal" : "Estudiante");
+        return p[0] || (cfg.tipo === "PERSONAL" ? "Colaborador" : "Estudiante");
       }
 
       async function ejecutarRegistro(dniRaw, metodo) {
-        var dni = String(dniRaw || "").replace(/[^0-9]/g, "");
-        if (!dni || estado.registrando) return;
+        var clave = normalizarClaveLocal(dniRaw);
+        if (!clave || estado.registrando) return;
 
         var ahora = Date.now();
-        var prevTs = estado.recientePorDni[dni] || 0;
+        var prevTs = estado.recientePorDni[clave] || 0;
         if (ahora - prevTs < 3200) return;
 
-        estado.recientePorDni[dni] = ahora;
+        estado.recientePorDni[clave] = ahora;
         estado.registrando = true;
         if (estado.regWatchdog) clearTimeout(estado.regWatchdog);
         estado.regWatchdog = setTimeout(function () { estado.registrando = false; }, 16000);
 
-        var alum = buscarAlumnoLocal(dni);
-        var nombreRef = alum ? (alum.nombre || alum.nom || dni) : dni;
-        var dniEnviar = (alum && alum.dni) ? alum.dni : dni;
+        var regLocal = buscarRegistroLocal(clave);
+        var nombreRef = regLocal ? (regLocal.nombre || clave) : clave;
+        var dniEnviar = (regLocal && (regLocal.dni || regLocal.identidad || regLocal.idPersonal))
+          ? (regLocal.dni || regLocal.identidad || regLocal.idPersonal)
+          : clave;
 
         mostrarTarjeta("", "PROCESANDO (" + metodo + ")", nombreRef, "Registrando asistencia...", "");
 
@@ -899,41 +1012,34 @@
             metodo: metodo
           });
 
-          var cod = String((res && (res.codigo || res.movimiento || res.status)) || "").toUpperCase();
-          var nombreReal = (res && res.nombre) || nombreRef;
-          var pNom = (res && res.primerNombre) || primerNombre(nombreReal);
-          var detalleTxt = [
-            (res && (res.grado || res.cargo)) || (alum && (alum.grado || alum.cur || alum.cargo)) || "",
-            (res && (res.seccion || res.jornada)) || (alum && (alum.seccion || alum.sec || alum.jornada)) || ""
-          ].filter(Boolean).join(" ");
-          var horaTxt = (res && res.hora) || "";
-          var subInfo = [detalleTxt, horaTxt, metodo].filter(Boolean).join(" · ");
-
-          if (cod === "YA_SALIO" || cod === "INFO_YA_SALIO") {
-            var msgSalio = (res && res.message) || (pNom + " ya salió");
-            mostrarTarjeta("warn", "YA COMPLETÓ SU JORNADA", nombreReal, subInfo || msgSalio, msgSalio);
-            estado.lastErr = "ninguno";
-          } else if (cod === "YA_MARCO" || cod === "INFO_YA_MARCO" || cod === "REPETIDO" || cod === "ESPERE") {
-            var msgMarco = (res && res.message) || (pNom + " ya marcó");
-            mostrarTarjeta("warn", "MARCA YA REGISTRADA", nombreReal, msgMarco, msgMarco);
-            estado.lastErr = "ninguno";
-          } else if (cod === "SIN_INGRESO" || cod === "INFO_SIN_INGRESO") {
-            var msgSin = (res && res.message) || (pNom + " no tiene ingreso hoy");
-            mostrarTarjeta("warn", "SIN INGRESO PREVIO", nombreReal, msgSin, msgSin);
-            estado.lastErr = "ninguno";
-          } else if (!res || res.ok === false) {
+          if (!res || res.ok === false) {
             var msgErr = (res && (res.mensaje || res.message)) || "No registrado";
-            mostrarTarjeta("err", "NO REGISTRADO", nombreReal, msgErr, msgErr);
+            mostrarTarjeta("err", "NO REGISTRADO", nombreRef, msgErr, msgErr);
             estado.lastErr = msgErr;
           } else {
             var mov = String(res.movimiento || res.estado || "").toUpperCase();
-            if (mov === "SALIDA") {
+            var nombreReal = res.nombre || nombreRef;
+            var pNom = primerNombre(nombreReal);
+            var cursoTxt = cfg.tipo === "PERSONAL"
+              ? [res.cargo || (regLocal && regLocal.cargo) || "", res.categoria || (regLocal && regLocal.categoria) || ""].filter(Boolean).join(" · ")
+              : [res.grado || (regLocal && regLocal.grado) || "", res.seccion || (regLocal && regLocal.seccion) || ""].filter(Boolean).join(" ");
+            var horaTxt = res.hora || "";
+            var subInfo = [cursoTxt, horaTxt, metodo].filter(Boolean).join(" · ");
+
+            if (mov === "YA_SALIO") {
+              var msgSalio = pNom + " ya salió";
+              mostrarTarjeta("warn", "YA COMPLETÓ SU JORNADA", nombreReal, subInfo || msgSalio, msgSalio);
+            } else if (mov === "YA_MARCO" || mov === "REPETIDO" || mov === "ESPERE") {
+              var msgMarco = pNom + " ya marcó";
+              mostrarTarjeta("warn", "MARCA YA REGISTRADA", nombreReal, res.mensaje || subInfo, msgMarco);
+            } else if (mov === "SALIDA") {
               mostrarTarjeta("ok", "SALIDA REGISTRADA", nombreReal, subInfo, "Feliz regreso, " + pNom);
             } else {
               var tagIn = "INGRESO · " + String(res.estado || "PUNTUAL").toUpperCase();
               mostrarTarjeta("ok", tagIn, nombreReal, subInfo, "Bienvenido, " + pNom);
             }
-            if (res.resumen || res.bitacoraHoy || res.conteoHoy) aplicarResumenYBitacora(res);
+
+            if (res.resumen || res.bitacoraHoy) aplicarResumenYBitacora(res);
             else sincronizarEstadoVivo();
             estado.lastErr = "ninguno";
           }
@@ -951,26 +1057,43 @@
       window.registrarManual = function (e) {
         if (e && e.preventDefault) e.preventDefault();
         var inp = $("inpManual");
-        var dni = String(inp.value || "").replace(/[^0-9]/g, "");
-        if (dni.length < 8) {
-          mostrarTarjeta("warn", "DNI INVÁLIDO", "Ingrese el DNI completo", "Mínimo 8 dígitos sin guiones", "");
+        var clave = normalizarClaveLocal(inp.value);
+        var minLen = cfg.tipo === "PERSONAL" ? 4 : 8;
+        if (clave.length < minLen) {
+          mostrarTarjeta(
+            "warn",
+            "IDENTIFICACIÓN INVÁLIDA",
+            cfg.tipo === "PERSONAL" ? "Ingrese DNI o ID personal" : "Ingrese el DNI completo",
+            cfg.tipo === "PERSONAL" ? "Ej. 0801198501234 o DOC-01" : "Mínimo 8 dígitos sin guiones",
+            ""
+          );
           return;
         }
         inp.value = "";
-        delete estado.recientePorDni[dni];
-        window.toggleSidebar(false);
-        ejecutarRegistro(dni, "MANUAL");
+        delete estado.recientePorDni[clave];
+        ejecutarRegistro(clave, "MANUAL");
       };
 
-      /* ====== LECTURA QR LIGERA Y FLUIDA ====== */
+      /* ====== LECTURA QR (FULL + ZOOM + NITIDEZ + ESPEJO + ZXING) ====== */
       function extraerDniDeQr(textoRaw) {
         var t = String(textoRaw || "").trim();
         if (!t) return "";
         try { t = decodeURIComponent(t); } catch (_) {}
-        var mParam = t.match(/[?&](?:dni|identidad|id)=([0-9\-]{8,20})/i);
-        if (mParam && mParam[1]) return mParam[1].replace(/[^0-9]/g, "");
+
+        var mParam = t.match(/[?&](?:dni|identidad|id)=([A-Za-z0-9\-]{4,24})/i);
+        if (mParam && mParam[1]) {
+          var val = mParam[1].trim().toUpperCase();
+          if (/^[0-9\-]+$/.test(val)) return val.replace(/[^0-9]/g, "");
+          if (cfg.tipo === "PERSONAL") return val;
+        }
+
         var m13 = t.match(/(?:^|[^0-9])(\d{13})(?:[^0-9]|$)/);
         if (m13 && m13[1]) return m13[1];
+
+        if (cfg.tipo === "PERSONAL" && /^(DOC|PER)-[0-9A-Za-z]+$/i.test(t)) {
+          return t.toUpperCase();
+        }
+
         var soloDig = t.replace(/[^0-9]/g, "");
         if (soloDig.length >= 8 && soloDig.length <= 15) return soloDig;
         return "";
@@ -987,11 +1110,37 @@
             }
           } catch (_) {}
         }
+        if (typeof window.ZXing !== "undefined" && window.ZXing.QRCodeReader) {
+          try { estado.zxingReader = new window.ZXing.QRCodeReader(); } catch (_) {}
+        }
         var activos = [];
         if (estado.bdDetector) activos.push("BD");
         if (typeof window.jsQR === "function") activos.push("jsQR");
+        if (estado.zxingReader) activos.push("ZX");
         estado.qrEngine = activos.length ? activos.join("+") : "ninguno";
         actualizarDiag();
+      }
+
+      function enfocarYContrastar(srcData, dstData, w, h) {
+        var s = srcData.data;
+        var d = dstData.data;
+        for (var y = 1; y < h - 1; y++) {
+          for (var x = 1; x < w - 1; x++) {
+            var idx = (y * w + x) * 4;
+            var c = ((s[idx] * 77 + s[idx + 1] * 150 + s[idx + 2] * 29) >> 8);
+            var u = ((s[idx - w * 4] * 77 + s[idx - w * 4 + 1] * 150 + s[idx - w * 4 + 2] * 29) >> 8);
+            var dn = ((s[idx + w * 4] * 77 + s[idx + w * 4 + 1] * 150 + s[idx + w * 4 + 2] * 29) >> 8);
+            var lf = ((s[idx - 4] * 77 + s[idx - 3] * 150 + s[idx - 2] * 29) >> 8);
+            var rg = ((s[idx + 4] * 77 + s[idx + 5] * 150 + s[idx + 6] * 29) >> 8);
+            var sharp = c * 5 - (u + dn + lf + rg);
+            sharp = Math.round((sharp - 128) * 1.35 + 128);
+            if (sharp < 0) sharp = 0;
+            else if (sharp > 255) sharp = 255;
+            d[idx] = d[idx + 1] = d[idx + 2] = sharp;
+            d[idx + 3] = 255;
+          }
+        }
+        return dstData;
       }
 
       function decodificarJsQr(imgData) {
@@ -1002,14 +1151,33 @@
         } catch (_) { return ""; }
       }
 
+      function decodificarZxing(imgData) {
+        if (!estado.zxingReader || typeof window.ZXing === "undefined") return "";
+        try {
+          var w = imgData.width, h = imgData.height, rgba = imgData.data;
+          var lum = new Uint8ClampedArray(w * h);
+          for (var i = 0, p = 0; i < rgba.length; i += 4, p++) {
+            lum[p] = (rgba[i] * 77 + rgba[i + 1] * 150 + rgba[i + 2] * 29) >> 8;
+          }
+          var source = new window.ZXing.RGBLuminanceSource(lum, w, h);
+          var bitmap = new window.ZXing.BinaryBitmap(new window.ZXing.HybridBinarizer(source));
+          var hints = new Map();
+          if (window.ZXing.DecodeHintType && window.ZXing.DecodeHintType.TRY_HARDER) {
+            hints.set(window.ZXing.DecodeHintType.TRY_HARDER, true);
+          }
+          var res = estado.zxingReader.decode(bitmap, hints);
+          return res && res.getText ? String(res.getText() || "") : "";
+        } catch (_) { return ""; }
+      }
+
       async function escanearQrFrame() {
         var video = $("camVideo");
-        if (!video || estado.registrando || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
+        if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
 
         var vw = video.videoWidth;
         var vh = video.videoHeight;
         var texto = "";
-        estado.qrTick = (estado.qrTick + 1) % 4;
+        estado.qrTick = (estado.qrTick + 1) % 3;
 
         try {
           if (estado.bdDetector) {
@@ -1019,33 +1187,65 @@
             } catch (_) {}
           }
 
-          if (!texto && typeof window.jsQR === "function") {
-            if (estado.qrTick === 0) {
-              var fw = Math.min(vw, 640);
-              var fh = Math.round(vh * (fw / vw));
-              if (qrCanvas.width !== fw || qrCanvas.height !== fh) { qrCanvas.width = fw; qrCanvas.height = fh; }
-              qrCtx.drawImage(video, 0, 0, fw, fh);
-              texto = decodificarJsQr(qrCtx.getImageData(0, 0, fw, fh));
-            } else if (estado.qrTick === 1 || estado.qrTick === 2) {
-              var factor = estado.qrTick === 1 ? 0.62 : 0.42;
-              var side = Math.round(Math.min(vw, vh) * factor);
-              var sx = Math.max(0, Math.round((vw - side) / 2));
-              var sy = Math.max(0, Math.round((vh - side) / 2));
-              var sz = 440;
-              if (qrRoiCanvas.width !== sz) { qrRoiCanvas.width = sz; qrRoiCanvas.height = sz; }
-              qrRoiCtx.drawImage(video, sx, sy, side, side, 0, 0, sz, sz);
-              texto = decodificarJsQr(qrRoiCtx.getImageData(0, 0, sz, sz));
-            } else {
-              var mw = Math.min(vw, 480);
-              var mh = Math.round(vh * (mw / vw));
-              if (qrCanvas.width !== mw || qrCanvas.height !== mh) { qrCanvas.width = mw; qrCanvas.height = mh; }
-              qrCtx.save();
-              qrCtx.translate(mw, 0);
-              qrCtx.scale(-1, 1);
-              qrCtx.drawImage(video, 0, 0, mw, mh);
-              qrCtx.restore();
-              texto = decodificarJsQr(qrCtx.getImageData(0, 0, mw, mh));
+          if (!texto) {
+            var fw = Math.min(vw, 1280);
+            var fh = Math.round(vh * (fw / vw));
+            if (qrFullCanvas.width !== fw || qrFullCanvas.height !== fh) {
+              qrFullCanvas.width = fw;
+              qrFullCanvas.height = fh;
             }
+            qrFullCtx.drawImage(video, 0, 0, fw, fh);
+            var fullImg = qrFullCtx.getImageData(0, 0, fw, fh);
+            texto = decodificarJsQr(fullImg);
+          }
+
+          if (!texto && (estado.qrTick === 0 || estado.qrTick === 1)) {
+            var factor = estado.qrTick === 0 ? 0.65 : 0.42;
+            var side = Math.round(Math.min(vw, vh) * factor);
+            var sx = Math.max(0, Math.round((vw - side) / 2));
+            var sy = Math.max(0, Math.round((vh - side) / 2));
+            var sz = 560;
+            if (qrRoiCanvas.width !== sz) {
+              qrRoiCanvas.width = sz; qrRoiCanvas.height = sz;
+              qrSharpCanvas.width = sz; qrSharpCanvas.height = sz;
+            }
+            qrRoiCtx.imageSmoothingEnabled = true;
+            qrRoiCtx.imageSmoothingQuality = "high";
+            qrRoiCtx.drawImage(video, sx, sy, side, side, 0, 0, sz, sz);
+
+            if (estado.bdDetector) {
+              try {
+                var hitsRoi = await estado.bdDetector.detect(qrRoiCanvas);
+                if (hitsRoi && hitsRoi.length > 0 && hitsRoi[0].rawValue) texto = hitsRoi[0].rawValue;
+              } catch (_) {}
+            }
+
+            if (!texto) {
+              var roiRaw = qrRoiCtx.getImageData(0, 0, sz, sz);
+              texto = decodificarJsQr(roiRaw);
+
+              if (!texto) {
+                var sharpDst = qrSharpCtx.createImageData(sz, sz);
+                enfocarYContrastar(roiRaw, sharpDst, sz, sz);
+                texto = decodificarJsQr(sharpDst) || decodificarZxing(sharpDst);
+              }
+            }
+          }
+
+          if (!texto && estado.qrTick === 2) {
+            var mw = Math.min(vw, 900);
+            var mh = Math.round(vh * (mw / vw));
+            if (qrFlipCanvas.width !== mw || qrFlipCanvas.height !== mh) {
+              qrFlipCanvas.width = mw;
+              qrFlipCanvas.height = mh;
+            }
+            qrFlipCtx.save();
+            qrFlipCtx.translate(mw, 0);
+            qrFlipCtx.scale(-1, 1);
+            qrFlipCtx.drawImage(video, 0, 0, mw, mh);
+            qrFlipCtx.restore();
+            var flipImg = qrFlipCtx.getImageData(0, 0, mw, mh);
+            texto = decodificarJsQr(flipImg) || decodificarZxing(flipImg);
           }
 
           if (texto) {
@@ -1068,10 +1268,10 @@
 
       async function bucleQr() {
         await escanearQrFrame();
-        setTimeout(function () { requestAnimationFrame(bucleQr); }, 200);
+        setTimeout(bucleQr, 120);
       }
 
-      /* ====== RECONOCIMIENTO FACIAL (SsdMobilenetv1) ====== */
+      /* ====== RECONOCIMIENTO FACIAL ====== */
       async function cargarModelosIA() {
         if (typeof faceapi === "undefined") {
           estado.lastErr = "faceapi no cargó";
@@ -1116,7 +1316,7 @@
       }
 
       function encontrarMejorCoincidencia(descriptor) {
-        var umbral = cfg.umbral || 0.46;
+        var umbral = cfg.umbral || 0.50;
         var bestDni = "", bestDist = 999, secondDist = 999;
 
         if (!estado.faceMatcher || !estado.faceMatcher.labeledDescriptors) return null;
@@ -1162,7 +1362,7 @@
           var video = $("camVideo");
           if (estado.iaLista && estado.faceMatcher && !estado.registrando && video && video.readyState >= 2 && video.videoWidth > 0) {
             var vw = video.videoWidth, vh = video.videoHeight;
-            var cw = 480, ch = Math.round(480 * (vh / vw));
+            var cw = 640, ch = Math.round(640 * (vh / vw));
             if (faceCanvas.width !== cw || faceCanvas.height !== ch) {
               faceCanvas.width = cw;
               faceCanvas.height = ch;
@@ -1173,13 +1373,19 @@
             var oval = $("ovalGuide");
 
             if (det && det.descriptor) {
-              if (!oval.classList.contains("ok") && !oval.classList.contains("warn")) oval.classList.add("track");
+              if (!oval.classList.contains("ok") && !oval.classList.contains("warn")) {
+                oval.classList.add("track");
+              }
               var match = encontrarMejorCoincidencia(det.descriptor);
               var ahora = Date.now();
               if (match) {
                 var necesario = match.dist <= 0.41 ? 1 : 2;
-                if (estado.streakDni === match.dni && (ahora - estado.streakTs) < 2000) estado.streakCount++;
-                else { estado.streakDni = match.dni; estado.streakCount = 1; }
+                if (estado.streakDni === match.dni && (ahora - estado.streakTs) < 2000) {
+                  estado.streakCount++;
+                } else {
+                  estado.streakDni = match.dni;
+                  estado.streakCount = 1;
+                }
                 estado.streakTs = ahora;
 
                 if (estado.streakCount >= necesario) {
@@ -1201,7 +1407,7 @@
         } catch (errF) {
           estado.lastErr = "F:" + (errF.message || String(errF));
         }
-        setTimeout(function () { requestAnimationFrame(bucleFacial); }, 350);
+        setTimeout(bucleFacial, 220);
       }
 
       function aplicarEspejoVideo() {
@@ -1221,9 +1427,8 @@
             audio: false,
             video: {
               facingMode: { ideal: cfg.facingMode },
-              width: { ideal: 1280, min: 640 },
-              height: { ideal: 720, min: 480 },
-              frameRate: { ideal: 30, min: 15 }
+              width: { ideal: 1920, min: 640 },
+              height: { ideal: 1080, min: 480 }
             }
           });
           estado.stream = stream;
@@ -1257,6 +1462,7 @@
 
       window.abrirConfig = function () {
         $("cfgGasUrl").value = cfg.gasUrl;
+        $("cfgTipo").value = cfg.tipo;
         $("cfgModo").value = cfg.modo;
         $("cfgUmbral").value = String(cfg.umbral);
         $("cfgEspejo").value = cfg.espejo ? "1" : "0";
@@ -1270,12 +1476,14 @@
 
       window.guardarConfig = function () {
         cfg.gasUrl = String($("cfgGasUrl").value || "").trim();
+        cfg.tipo = String($("cfgTipo").value || "ESTUDIANTES").toUpperCase() === "PERSONAL" ? "PERSONAL" : "ESTUDIANTES";
         cfg.modo = String($("cfgModo").value || "AUTO").toUpperCase();
         var u = parseFloat($("cfgUmbral").value);
         if (!isNaN(u) && u >= 0.35 && u <= 0.62) cfg.umbral = u;
         cfg.espejo = $("cfgEspejo").value === "1";
         guardarCfgLocal();
         $("pillModo").textContent = "Modo: " + cfg.modo;
+        actualizarUiTipo();
         aplicarEspejoVideo();
         reconstruirMatcher(estado.alumnos);
         $("modalConfig").classList.remove("open");
@@ -1289,6 +1497,7 @@
 
       $("pillModo").textContent = "Modo: " + cfg.modo;
       $("btnVoz").textContent = cfg.voz ? "🔊 Voz ON" : "🔇 Voz OFF";
+      actualizarUiTipo();
 
       window.iniciarCamara().then(function () {
         inicializarMotoresQr();
@@ -1298,7 +1507,7 @@
 
       cargarModelosIA();
       cargarBase();
-      setInterval(sincronizarEstadoVivo, 6000);
+      setInterval(sincronizarEstadoVivo, 4000);
       setInterval(cargarBase, 180000);
     })();
   </script>
