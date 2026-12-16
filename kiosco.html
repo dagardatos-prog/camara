@@ -35,32 +35,21 @@
     }
 
     .app {
-      width: 100%;
-      height: 100%;
-      display: grid;
-      grid-template-columns: minmax(0, 1.85fr) minmax(300px, 0.85fr);
-      gap: 10px;
-      padding: 10px;
-      background: var(--bg);
-    }
-
-    @media (max-width: 900px) {
-      .app {
-        grid-template-columns: 1fr;
-        grid-template-rows: minmax(0, 1.35fr) minmax(240px, 0.9fr);
-        padding: 6px;
-        gap: 6px;
-      }
-    }
-
-    .cam-stage {
       position: relative;
       width: 100%;
       height: 100%;
-      border-radius: 16px;
+      overflow: hidden;
+      background: #000;
+    }
+
+    /* CÁMARA AL 100% DE LA PANTALLA */
+    .cam-stage {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
       overflow: hidden;
       background: #020617;
-      border: 1px solid var(--border);
       cursor: pointer;
     }
 
@@ -89,12 +78,12 @@
     }
 
     .oval-guide {
-      height: 76%;
-      max-height: 540px;
+      height: 68%;
+      max-height: 520px;
       aspect-ratio: 3 / 4;
-      max-width: 82%;
+      max-width: 80vw;
       border-radius: 50%;
-      border: 2.5px dashed rgba(250, 204, 21, 0.82);
+      border: 2.5px dashed rgba(250, 204, 21, 0.8);
       transition: border-color 0.18s ease, transform 0.18s ease;
     }
 
@@ -103,10 +92,52 @@
     .oval-guide.warn { border: 3.5px solid var(--amber); }
     .oval-guide.err { border: 3.5px solid var(--red); }
 
+    /* AVISO FLOTANTE DE LECTURA SOBRE LA CÁMARA */
+    .cam-toast {
+      position: absolute;
+      left: 50%;
+      bottom: 22px;
+      transform: translateX(-50%);
+      width: min(440px, 90vw);
+      z-index: 12;
+      display: none;
+      background: rgba(11, 19, 38, 0.94);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 16px;
+      pointer-events: none;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+    }
+    .cam-toast.show { display: block; }
+    .cam-toast.ok { border-color: rgba(34, 197, 94, 0.85); background: rgba(14, 58, 34, 0.94); }
+    .cam-toast.warn { border-color: rgba(245, 158, 11, 0.9); background: rgba(92, 43, 12, 0.94); }
+    .cam-toast.err { border-color: rgba(239, 68, 68, 0.9); background: rgba(95, 19, 19, 0.94); }
+
+    /* BOTÓN DISCRETO PARA ABRIR PANEL/DNI */
+    .panel-fab {
+      position: absolute;
+      right: 14px;
+      bottom: 14px;
+      z-index: 15;
+      height: 40px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(15, 23, 42, 0.78);
+      color: #e2e8f0;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* HUD SUPERIOR/INFERIOR SOLO AL TOCAR LA CÁMARA */
     .cam-hud {
       position: absolute;
       inset: 0;
-      z-index: 10;
+      z-index: 16;
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.2s ease;
@@ -114,7 +145,7 @@
       flex-direction: column;
       justify-content: space-between;
       padding: 12px;
-      background: linear-gradient(180deg, rgba(2, 6, 23, 0.45) 0%, transparent 24%, transparent 76%, rgba(2, 6, 23, 0.58) 100%);
+      background: linear-gradient(180deg, rgba(2, 6, 23, 0.48) 0%, transparent 24%, transparent 76%, rgba(2, 6, 23, 0.58) 100%);
     }
 
     .cam-stage.hud-visible .cam-hud {
@@ -188,35 +219,52 @@
     }
     .cam-err-box.show { display: flex; }
 
+    /* PANEL LATERAL DESLIZABLE (OCULTO POR DEFECTO) */
+    .sidebar-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 34;
+      background: rgba(2, 6, 23, 0.55);
+      display: none;
+    }
+    .sidebar-backdrop.open { display: block; }
+
     .sidebar {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: min(370px, 92vw);
+      z-index: 35;
       background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 12px;
+      border-left: 1px solid var(--border);
+      padding: 14px;
       display: flex;
       flex-direction: column;
       gap: 10px;
-      min-height: 0;
       overflow: hidden;
+      transform: translateX(105%);
+      transition: transform 0.22s ease;
+      box-shadow: -10px 0 30px rgba(0, 0, 0, 0.65);
     }
+    .sidebar.open { transform: translateX(0); }
 
     .side-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .school-title { font-size: 14px; font-weight: 800; color: #fff; }
     .school-sub { font-size: 11px; color: var(--muted); }
 
     .badge-base {
-      font-size: 11px;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: rgba(15, 23, 42, 0.9);
-      border: 1px solid var(--border);
-      color: #cbd5e1;
-      white-space: nowrap;
+      font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9); border: 1px solid var(--border); color: #cbd5e1; white-space: nowrap;
+    }
+
+    .close-side-btn {
+      width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border);
+      background: #1e293b; color: #fff; font-weight: 800; cursor: pointer; flex-shrink: 0;
     }
 
     .clock-box { text-align: center; padding: 4px 0; }
-    .clock-time { font-size: 30px; font-weight: 900; color: var(--blue); letter-spacing: 1px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+    .clock-time { font-size: 28px; font-weight: 900; color: var(--blue); letter-spacing: 1px; line-height: 1.05; font-variant-numeric: tabular-nums; }
     .clock-date { font-size: 11px; color: var(--muted); margin-top: 2px; text-transform: capitalize; }
 
     .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -225,15 +273,8 @@
     .kpi-lbl { font-size: 10px; font-weight: 700; color: var(--muted); margin-top: 3px; letter-spacing: 0.4px; }
 
     .status-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 12px;
-      min-height: 70px;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      gap: 3px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 10px 12px; min-height: 68px; display: flex; flex-direction: column; justify-content: center; gap: 3px;
     }
     .status-card.ok { border-color: rgba(34, 197, 94, 0.7); background: rgba(20, 83, 45, 0.35); }
     .status-card.warn { border-color: rgba(245, 158, 11, 0.75); background: rgba(120, 53, 15, 0.35); }
@@ -297,6 +338,17 @@
         <div id="ovalGuide" class="oval-guide"></div>
       </div>
 
+      <!-- AVISO FLOTANTE SOLO AL ESCANEAR -->
+      <div id="camToast" class="cam-toast">
+        <div id="toastTag" class="st-tag">ESPERANDO</div>
+        <div id="toastTitle" class="st-title"></div>
+        <div id="toastSub" class="st-sub"></div>
+      </div>
+
+      <!-- BOTÓN FLOTANTE DISCRETO PARA ABRIR PANEL / DNI MANUAL -->
+      <button type="button" id="btnAbrirPanel" class="panel-fab" onclick="event.stopPropagation(); toggleSidebar(true);">📋 Panel / DNI</button>
+
+      <!-- HUD QUE SOLO APARECE AL TOCAR LA CÁMARA -->
       <div id="camHud" class="cam-hud">
         <div class="hud-top">
           <div class="hud-pills" onclick="event.stopPropagation()">
@@ -324,13 +376,18 @@
       </div>
     </section>
 
-    <aside class="sidebar">
+    <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
+
+    <aside id="sidebarPanel" class="sidebar">
       <div class="side-head">
-        <div>
+        <div style="min-width:0;">
           <div class="school-title">C.E.M.G. JUAN LINDO</div>
           <div id="subInfo" class="school-sub">Año -- · Tablet Kiosco</div>
         </div>
-        <span id="badgeBase" class="badge-base">0 rostros · 0 QR</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span id="badgeBase" class="badge-base">0 rostros · 0 QR</span>
+          <button type="button" class="close-side-btn" onclick="toggleSidebar(false)">✕</button>
+        </div>
       </div>
 
       <div class="clock-box">
@@ -487,6 +544,19 @@
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg)); } catch (_) {}
       }
       if (cfg.gasUrl) guardarCfgLocal();
+
+      window.toggleSidebar = function (abrir) {
+        var panel = $("sidebarPanel");
+        var back = $("sidebarBackdrop");
+        if (!panel || !back) return;
+        if (abrir) {
+          panel.classList.add("open");
+          back.classList.add("open");
+        } else {
+          panel.classList.remove("open");
+          back.classList.remove("open");
+        }
+      };
 
       function actualizarDiag() {
         var bar = $("diagBar");
@@ -659,6 +729,7 @@
         $("kpiIn").textContent = String(ing);
         $("kpiOut").textContent = String(sal);
         $("kpiInside").textContent = String(enc);
+        $("btnAbrirPanel").textContent = "📋 " + ing + "/" + sal;
 
         if (res.anio) {
           cfg.anio = String(res.anio);
@@ -770,11 +841,17 @@
       function mostrarTarjeta(tipo, tag, titulo, sub, textoVoz) {
         var card = $("statusCard");
         var oval = $("ovalGuide");
+        var toast = $("camToast");
         card.className = "status-card " + (tipo || "");
         oval.className = "oval-guide " + (tipo || "");
         $("stTag").textContent = tag || "ESPERANDO MARCA";
         $("stTitle").textContent = titulo || "";
         $("stSub").textContent = sub || "";
+
+        toast.className = "cam-toast show " + (tipo || "");
+        $("toastTag").textContent = tag || "PROCESANDO";
+        $("toastTitle").textContent = titulo || "";
+        $("toastSub").textContent = sub || "";
 
         if (textoVoz) hablar(textoVoz);
         if (tipo === "ok") beep(true);
@@ -784,6 +861,7 @@
         estado.statusTimer = setTimeout(function () {
           card.className = "status-card";
           oval.className = "oval-guide";
+          toast.className = "cam-toast";
           $("stTag").textContent = "ESPERANDO MARCA";
           $("stTitle").textContent = "Listo para escanear";
           $("stSub").textContent = "Reconocimiento facial o Carnet QR";
@@ -880,6 +958,7 @@
         }
         inp.value = "";
         delete estado.recientePorDni[dni];
+        window.toggleSidebar(false);
         ejecutarRegistro(dni, "MANUAL");
       };
 
@@ -992,7 +1071,7 @@
         setTimeout(function () { requestAnimationFrame(bucleQr); }, 200);
       }
 
-      /* ====== RECONOCIMIENTO FACIAL (SsdMobilenetv1 = MISMO MODELO QUE INDEXADO) ====== */
+      /* ====== RECONOCIMIENTO FACIAL (SsdMobilenetv1) ====== */
       async function cargarModelosIA() {
         if (typeof faceapi === "undefined") {
           estado.lastErr = "faceapi no cargó";
