@@ -8,6 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>Kiosco · C.E.M.G. Juan Lindo</title>
   <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qr-scanner@1.4.2/qr-scanner.legacy.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -18,8 +19,11 @@
       user-select: none; -webkit-user-select: none; touch-action: manipulation;
     }
     #stage { position: fixed; inset: 0; width: 100vw; height: 100dvh; overflow: hidden; cursor: pointer; }
-    #v { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
-    #v.flip { transform: scaleX(-1); }
+    #v {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; object-position: center; background: #000;
+      transform-origin: center center;
+    }
 
     .oval-wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 4; padding: 64px 16px 96px; }
     #oval {
@@ -33,55 +37,62 @@
 
     #top {
       position: fixed; top: 0; left: 0; right: 0; z-index: 8; pointer-events: none;
-      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
-      padding: max(10px, env(safe-area-inset-top)) 14px 14px;
-      background: linear-gradient(180deg, rgba(0,0,0,0.72), transparent);
-      font-size: 12px; font-weight: 700; text-shadow: 0 1px 4px #000;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;
+      padding: max(10px, env(safe-area-inset-top)) 12px 14px;
+      background: linear-gradient(180deg, rgba(0,0,0,0.75), transparent);
+      font-size: 11px; font-weight: 700; text-shadow: 0 1px 4px #000;
     }
     .pill {
-      background: rgba(15, 23, 42, 0.76); border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(255,255,255,0.22);
       padding: 4px 10px; border-radius: 999px; font-variant-numeric: tabular-nums;
-      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); white-space: nowrap;
     }
 
     #hud {
       position: fixed; inset: 0; z-index: 15; opacity: 0; pointer-events: none; transition: opacity 0.2s;
       display: flex; flex-direction: column; justify-content: space-between;
-      padding: calc(max(10px, env(safe-area-inset-top)) + 48px) 12px calc(max(10px, env(safe-area-inset-bottom)) + 96px);
+      padding: calc(max(10px, env(safe-area-inset-top)) + 48px) 12px calc(max(10px, env(safe-area-inset-bottom)) + 98px);
     }
     #stage.hud #hud { opacity: 1; }
     #stage.hud .hud-box { pointer-events: auto; }
-    .hud-box { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+    .hud-box { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; flex-direction: column; align-items: center; }
+    .hud-btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
     .btn {
-      height: 38px; padding: 0 13px; border-radius: 10px; cursor: pointer;
-      border: 1px solid rgba(255,255,255,0.3); background: rgba(15, 23, 42, 0.9);
+      height: 38px; padding: 0 12px; border-radius: 10px; cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.3); background: rgba(15, 23, 42, 0.92);
       color: #fff; font-size: 13px; font-weight: 700;
     }
     .btn.pri { background: #0284c7; border-color: #38bdf8; }
     .manual {
-      width: 100%; max-width: 420px; display: flex; gap: 6px; margin: 0 auto;
-      background: rgba(15, 23, 42, 0.9); padding: 6px; border-radius: 12px;
+      width: 100%; max-width: 440px; display: flex; gap: 6px;
+      background: rgba(15, 23, 42, 0.92); padding: 6px; border-radius: 12px;
       border: 1px solid rgba(255,255,255,0.22);
     }
     .manual input {
       flex: 1; min-width: 0; background: #020617; border: 1px solid rgba(255,255,255,0.2);
       border-radius: 8px; padding: 8px 10px; color: #fff; font-size: 14px; outline: none;
     }
+    #diag {
+      width: 100%; max-width: 620px; text-align: center; font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #cbd5e1; background: rgba(2, 6, 23, 0.9); border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 8px; padding: 4px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
 
     .bot {
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 9; pointer-events: none;
       padding: 14px 12px max(12px, env(safe-area-inset-bottom));
-      background: linear-gradient(0deg, rgba(0,0,0,0.78), transparent);
+      background: linear-gradient(0deg, rgba(0,0,0,0.8), transparent);
       display: flex; justify-content: center;
     }
     #st {
-      width: 100%; max-width: 520px; text-align: center; border-radius: 14px; padding: 10px 14px;
-      background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(255,255,255,0.22);
+      width: 100%; max-width: 540px; text-align: center; border-radius: 14px; padding: 10px 14px;
+      background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255,255,255,0.22);
       backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
     }
-    #st.ok   { background: rgba(20, 83, 45, 0.88); border-color: #22c55e; }
-    #st.warn { background: rgba(120, 53, 15, 0.88); border-color: #f59e0b; }
-    #st.err  { background: rgba(127, 29, 29, 0.88); border-color: #ef4444; }
+    #st.ok   { background: rgba(20, 83, 45, 0.9); border-color: #22c55e; }
+    #st.warn { background: rgba(120, 53, 15, 0.9); border-color: #f59e0b; }
+    #st.err  { background: rgba(127, 29, 29, 0.9); border-color: #ef4444; }
     #stTag { font-size: 10px; font-weight: 800; letter-spacing: 0.6px; color: #cbd5e1; text-transform: uppercase; }
     #stNom { font-size: 18px; font-weight: 900; line-height: 1.18; }
     #stSub { font-size: 12px; color: #e2e8f0; margin-top: 1px; }
@@ -116,30 +127,34 @@
     <div class="oval-wrap"><div id="oval"></div></div>
 
     <div id="top">
-      <span id="info" class="pill">Cargando base...</span>
+      <span id="info" class="pill">Iniciando...</span>
       <span id="kpis" class="pill">In: 0 · Out: 0 · --:--</span>
     </div>
 
     <div id="hud">
       <div class="hud-box" onclick="event.stopPropagation()">
-        <button type="button" class="btn pri" onclick="toggleFS(event);resetHud();">⛶ Pantalla</button>
-        <button type="button" class="btn" onclick="switchCam();resetHud();">🔄 Cámara</button>
-        <button type="button" id="btnVoz" class="btn" onclick="toggleVoz();resetHud();">🔊 Voz</button>
-        <button type="button" class="btn" onclick="openCfg();">⚙ Config</button>
+        <div class="hud-btns">
+          <button type="button" class="btn pri" onclick="toggleFS(event);resetHud();">⛶ Pantalla</button>
+          <button type="button" class="btn" onclick="switchCam();resetHud();">🔄 Cámara</button>
+          <button type="button" id="btnZoom" class="btn" onclick="cycleZoom();resetHud();">🔍 1x</button>
+          <button type="button" id="btnVoz" class="btn" onclick="toggleVoz();resetHud();">🔊 Voz</button>
+          <button type="button" class="btn" onclick="openCfg();">⚙ Config</button>
+        </div>
       </div>
       <div class="hud-box" onclick="event.stopPropagation()">
         <form class="manual" onsubmit="markManual(event)">
           <input id="inpDni" type="text" inputmode="numeric" autocomplete="off" placeholder="DNI manual (sin guiones)..." onfocus="resetHud()" />
           <button type="submit" class="btn pri" style="height:auto;">Marcar</button>
         </form>
+        <div id="diag">QR: iniciando...</div>
       </div>
     </div>
 
     <div class="bot">
       <div id="st">
         <div id="stTag">LISTO</div>
-        <div id="stNom">Escanee rostro o QR</div>
-        <div id="stSub">Toque la pantalla para opciones</div>
+        <div id="stNom">Rostro o QR en pantalla</div>
+        <div id="stSub">Toque la pantalla para opciones o Zoom</div>
       </div>
     </div>
 
@@ -184,18 +199,50 @@
         anio: String(qs.get("anio") || saved.anio || "")
       };
 
-      var st = { stream: null, ia: false, det: "", matcher: null, alumnos: [], mapa: {}, rostros: 0, busy: false, recent: {}, streakDni: "", streakN: 0, streakT: 0, hudT: null, stT: null, bd: null, ing: 0, sal: 0, tick: 0 };
+      var st = {
+        stream: null, track: null, hwZoom: false, zoom: 1,
+        ia: false, det: "", matcher: null, alumnos: [], mapa: {}, rostros: 0,
+        busy: false, recent: {}, streakDni: "", streakN: 0, streakT: 0,
+        hudT: null, stT: null, qrEngine: null, qrEngName: "-", lastQr: "-",
+        ing: 0, sal: 0, tick: 0, camRes: "-"
+      };
+
       var qrC = document.createElement("canvas"), qrX = qrC.getContext("2d", { willReadFrequently: true });
       var fC = document.createElement("canvas"), fX = fC.getContext("2d", { willReadFrequently: true });
       var $ = function (id) { return document.getElementById(id); };
       var saveLocal = function () { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (_) {} };
       if (cfg.gasUrl) saveLocal();
 
+      function updateDiag() {
+        $("diag").textContent = "QR(" + st.qrEngName + "): " + st.lastQr + " | Cám: " + st.camRes + " | Zoom: " + st.zoom + "x | IA: " + (st.ia ? st.det : "cargando");
+      }
       function paintTop() {
-        $("info").textContent = st.rostros + " rostros · " + st.alumnos.length + " QR" + (st.ia ? " · IA OK" : "");
+        $("info").textContent = st.rostros + " rostros · " + st.alumnos.length + " QR · " + st.qrEngName;
         $("kpis").textContent = "In: " + st.ing + " · Out: " + st.sal + " · " + new Date().toLocaleTimeString("es-HN", { hour12: false, hour: "2-digit", minute: "2-digit" });
       }
       setInterval(paintTop, 1000);
+
+      function applyVideoTransform() {
+        var swZoom = st.hwZoom ? 1 : st.zoom;
+        $("v").style.transform = (cfg.espejo ? "scaleX(-1) " : "") + "scale(" + swZoom + ")";
+      }
+
+      window.cycleZoom = async function () {
+        st.zoom = st.zoom === 1 ? 1.5 : (st.zoom === 1.5 ? 2 : 1);
+        $("btnZoom").textContent = "🔍 " + st.zoom + "x";
+        if (st.track && st.track.getCapabilities) {
+          try {
+            var caps = st.track.getCapabilities();
+            if (caps && caps.zoom) {
+              var zVal = Math.min(caps.zoom.max, Math.max(caps.zoom.min, st.zoom));
+              await st.track.applyConstraints({ advanced: [{ zoom: zVal }] });
+              st.hwZoom = true;
+            } else st.hwZoom = false;
+          } catch (_) { st.hwZoom = false; }
+        } else st.hwZoom = false;
+        applyVideoTransform();
+        updateDiag();
+      };
 
       function say(txt) {
         if (!cfg.voz || !txt || !("speechSynthesis" in window)) return;
@@ -218,7 +265,7 @@
         clearTimeout(st.stT);
         st.stT = setTimeout(function () {
           $("st").className = ""; $("oval").className = "";
-          $("stTag").textContent = "LISTO"; $("stNom").textContent = "Escanee rostro o QR"; $("stSub").textContent = "Toque la pantalla para opciones";
+          $("stTag").textContent = "LISTO"; $("stNom").textContent = "Rostro o QR en pantalla"; $("stSub").textContent = "Toque la pantalla para opciones o Zoom";
         }, 3500);
       }
 
@@ -226,7 +273,7 @@
         clearTimeout(st.hudT);
         st.hudT = setTimeout(function () {
           if (!$("cfgModal").classList.contains("open") && document.activeElement !== $("inpDni")) $("stage").classList.remove("hud");
-        }, 6000);
+        }, 6500);
       };
       window.toggleHud = function () {
         var on = $("stage").classList.toggle("hud");
@@ -256,7 +303,7 @@
         cfg.gasUrl = $("cfgUrl").value.trim(); cfg.modo = $("cfgModo").value;
         var u = parseFloat($("cfgUmb").value); if (u >= 0.35 && u <= 0.62) cfg.umbral = u;
         cfg.espejo = $("cfgEsp").value === "1"; saveLocal();
-        $("v").classList.toggle("flip", cfg.espejo);
+        applyVideoTransform();
         closeCfg(); loadBase();
       };
 
@@ -355,42 +402,117 @@
         delete st.recent[d]; mark(d, "MANUAL");
       };
 
+      /* ====== MOTOR QR: NIMIQ QR-SCANNER (WORKER INLINE) + jsQR RESPALDO ====== */
       function getDniQr(raw) {
-        var t = String(raw || "").trim(); try { t = decodeURIComponent(t); } catch (_) {}
-        var m = t.match(/[?&](?:dni|identidad|id)=([0-9\-]{8,20})/i) || t.match(/(?:^|[^0-9])(\d{13})(?:[^0-9]|$)/);
+        var t = String(raw || "").trim();
+        if (!t) return "";
+        try { t = decodeURIComponent(t); } catch (_) {}
+        var m = t.match(/[?&](?:dni|identidad|id)=([0-9\-]{8,20})/i);
         if (m && m[1]) return m[1].replace(/[^0-9]/g, "");
+        var m13 = t.match(/(?:^|[^0-9])(\d{13})(?:[^0-9]|$)/);
+        if (m13 && m13[1]) return m13[1];
         var d = t.replace(/[^0-9]/g, "");
         return (d.length >= 8 && d.length <= 15) ? d : "";
+      }
+
+      async function initQr() {
+        var names = [];
+        if (typeof QrScanner !== "undefined" && QrScanner.createQrEngine) {
+          try {
+            st.qrEngine = await QrScanner.createQrEngine();
+            names.push("QS");
+          } catch (_) { st.qrEngine = null; }
+        }
+        if (typeof jsQR === "function") names.push("jsQR");
+        st.qrEngName = names.length ? names.join("+") : "ERROR";
+        paintTop();
+        updateDiag();
+      }
+
+      async function scanCanvas(canvas) {
+        if (typeof QrScanner !== "undefined" && QrScanner.scanImage) {
+          try {
+            var opts = { returnDetailedScanResult: true, alsoTryWithoutScanRegion: true };
+            if (st.qrEngine) opts.qrEngine = st.qrEngine;
+            var res = await QrScanner.scanImage(canvas, opts);
+            if (res && res.data) return String(res.data);
+          } catch (_) {}
+        }
+        if (typeof jsQR === "function") {
+          try {
+            var img = qrX.getImageData(0, 0, canvas.width, canvas.height);
+            var r = jsQR(img.data, img.width, img.height, { inversionAttempts: "attemptBoth" });
+            if (r && r.data) return String(r.data);
+          } catch (_) {}
+        }
+        return "";
       }
 
       async function loopQr() {
         var v = $("v");
         if (v && v.readyState >= 2 && v.videoWidth && !st.busy) {
+          var vw = v.videoWidth, vh = v.videoHeight;
+          var z = st.hwZoom ? 1 : st.zoom;
           var txt = "";
-          st.tick = (st.tick + 1) % 2;
+          st.tick = (st.tick + 1) % 3;
+
           try {
-            if (st.bd) { var h = await st.bd.detect(v); if (h.length && h[0].rawValue) txt = h[0].rawValue; }
-            if (!txt && typeof jsQR === "function") {
-              var vw = v.videoWidth, vh = v.videoHeight;
-              var side = st.tick ? Math.min(vw, vh) * 0.58 : vw;
-              var sx = st.tick ? (vw - side) / 2 : 0, sy = st.tick ? (vh - side) / 2 : 0;
-              var sw = st.tick ? side : vw, sh = st.tick ? side : vh;
-              var dw = Math.min(sw, 960), dh = Math.round(sh * (dw / sw));
-              qrC.width = dw; qrC.height = dh;
+            // Ciclo 0: pantalla completa (lee de lejos y en cualquier esquina)
+            // Ciclo 1: recorte central 55% (amplía QR pequeño de 24 mm)
+            // Ciclo 2: recorte central 38% en espejo (si la cámara invierte el video)
+            var sx, sy, sw, sh, dw, dh, flip = false;
+            var zw = vw / z, zh = vh / z;
+            if (st.tick === 0) {
+              sw = zw; sh = zh; sx = (vw - sw) / 2; sy = (vh - sh) / 2;
+              dw = Math.min(sw, 1280); dh = Math.round(sh * (dw / sw));
+            } else if (st.tick === 1) {
+              var side1 = Math.min(zw, zh) * 0.55;
+              sw = sh = side1; sx = (vw - sw) / 2; sy = (vh - sh) / 2;
+              dw = dh = 640;
+            } else {
+              var side2 = Math.min(zw, zh) * 0.55;
+              sw = sh = side2; sx = (vw - sw) / 2; sy = (vh - sh) / 2;
+              dw = dh = 640; flip = true;
+            }
+
+            // Margen blanco alrededor (ayuda cuando el carnet tiene margin=2)
+            var pad = 20;
+            if (qrC.width !== dw + pad * 2 || qrC.height !== dh + pad * 2) {
+              qrC.width = dw + pad * 2;
+              qrC.height = dh + pad * 2;
+            }
+            qrX.fillStyle = "#ffffff";
+            qrX.fillRect(0, 0, qrC.width, qrC.height);
+            qrX.save();
+            if (flip) {
+              qrX.translate(pad + dw, pad);
+              qrX.scale(-1, 1);
               qrX.drawImage(v, sx, sy, sw, sh, 0, 0, dw, dh);
-              var r = jsQR(qrX.getImageData(0, 0, dw, dh).data, dw, dh, { inversionAttempts: "attemptBoth" });
-              if (r && r.data) txt = r.data;
+            } else {
+              qrX.drawImage(v, sx, sy, sw, sh, pad, pad, dw, dh);
             }
-            if (txt) {
-              var dni = getDniQr(txt);
-              if (dni) mark(dni, "QR");
-              else showSt("warn", "QR NO VÁLIDO", "Código sin DNI", txt.slice(0, 40));
-            }
+            qrX.restore();
+
+            txt = await scanCanvas(qrC);
           } catch (_) {}
+
+          if (txt) {
+            var dni = getDniQr(txt);
+            if (dni) {
+              st.lastQr = dni;
+              updateDiag();
+              mark(dni, "QR");
+            } else {
+              st.lastQr = "sinDNI:" + txt.slice(0, 20);
+              updateDiag();
+              showSt("warn", "QR DETECTADO", "Sin número de DNI", txt.slice(0, 48));
+            }
+          }
         }
-        setTimeout(loopQr, 150);
+        setTimeout(loopQr, 60);
       }
 
+      /* ====== RECONOCIMIENTO FACIAL ====== */
       async function loadIA() {
         if (typeof faceapi === "undefined") return;
         try {
@@ -410,7 +532,7 @@
             st.det = "tiny"; st.ia = true;
           } catch (_) {}
         }
-        paintTop();
+        updateDiag();
       }
 
       function bestMatch(vec) {
@@ -433,10 +555,10 @@
         var v = $("v");
         if (st.ia && st.matcher && !st.busy && v && v.readyState >= 2 && v.videoWidth) {
           try {
-            var cw = 640, ch = Math.round(640 * (v.videoHeight / v.videoWidth));
+            var cw = 416, ch = Math.round(416 * (v.videoHeight / v.videoWidth));
             if (fC.width !== cw || fC.height !== ch) { fC.width = cw; fC.height = ch; }
             fX.drawImage(v, 0, 0, cw, ch);
-            var opts = st.det === "ssd" ? new faceapi.SsdMobilenetv1Options({ minConfidence: 0.36 }) : new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.35 });
+            var opts = st.det === "ssd" ? new faceapi.SsdMobilenetv1Options({ minConfidence: 0.36 }) : new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.35 });
             var det = await faceapi.detectSingleFace(fC, opts).withFaceLandmarks().withFaceDescriptor();
             if (det && det.descriptor) {
               if (!$("oval").className) $("oval").className = "track";
@@ -449,22 +571,38 @@
             } else { if ($("oval").className === "track") $("oval").className = ""; st.streakDni = ""; st.streakN = 0; }
           } catch (_) {}
         }
-        setTimeout(loopFace, 240);
+        setTimeout(loopFace, 380);
       }
 
       window.startCam = async function () {
         $("err").classList.remove("open");
         if (st.stream) st.stream.getTracks().forEach(function (t) { t.stop(); });
         try {
-          st.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: cfg.facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } } });
-          var v = $("v"); v.srcObject = st.stream; v.classList.toggle("flip", cfg.espejo); await v.play();
+          st.stream = await navigator.mediaDevices.getUserMedia({
+            audio: false,
+            video: { facingMode: { ideal: cfg.facingMode }, width: { ideal: 1920, min: 640 }, height: { ideal: 1080, min: 480 } }
+          });
+          var v = $("v");
+          v.srcObject = st.stream;
+          st.track = st.stream.getVideoTracks()[0] || null;
+          st.hwZoom = false;
+          v.onloadedmetadata = function () {
+            st.camRes = (v.videoWidth || "?") + "x" + (v.videoHeight || "?");
+            updateDiag();
+          };
+          applyVideoTransform();
+          await v.play();
+          if (st.track && st.track.applyConstraints) {
+            try { await st.track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch (_) {}
+          }
+          st.camRes = (v.videoWidth || "?") + "x" + (v.videoHeight || "?");
+          updateDiag();
         } catch (e) { $("errTxt").textContent = e.message; $("err").classList.add("open"); }
       };
       window.switchCam = function () { cfg.facingMode = cfg.facingMode === "user" ? "environment" : "user"; cfg.espejo = cfg.facingMode === "user"; saveLocal(); startCam(); };
 
       $("btnVoz").textContent = cfg.voz ? "🔊 Voz" : "🔇 Voz";
-      if ("BarcodeDetector" in window) try { st.bd = new BarcodeDetector({ formats: ["qr_code"] }); } catch (_) {}
-      startCam().then(function () { loopQr(); loopFace(); });
+      startCam().then(function () { initQr().then(loopQr); loopFace(); });
       loadIA(); loadBase();
       setInterval(syncCount, 5000);
       setInterval(loadBase, 180000);
