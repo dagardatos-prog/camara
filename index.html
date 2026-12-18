@@ -72,11 +72,11 @@
 
         .oval-rostro {
             position: absolute;
-            top: 6%;
+            top: 3%;
             left: 50%;
             transform: translateX(-50%);
-            width: 64%;
-            height: 68%;
+            width: 66%;
+            height: 70%;
             border: 2px dashed rgba(52, 211, 153, 0.95);
             border-radius: 50%;
         }
@@ -90,6 +90,25 @@
             height: 24%;
             border-top: 2px dashed rgba(52, 211, 153, 0.95);
             border-radius: 50% 50% 0 0;
+        }
+
+        .estado-embed {
+            position: absolute;
+            inset: 0;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            text-align: center;
+            background: #020617;
+            color: #e2e8f0;
+            gap: 8px;
+            z-index: 10;
+        }
+
+        .estado-embed.visible {
+            display: flex;
         }
 
         .btn-captura {
@@ -152,6 +171,11 @@
 
     <div class="visor-container">
         <video id="videoWebcam" autoplay playsinline muted></video>
+        <div id="estadoEmbed" class="estado-embed visible">
+            <div id="iconoEstado" style="font-size: 2rem;">📷</div>
+            <div id="textoEstado" style="font-size: 0.9rem; font-weight: 700; color: #fde68a;">Iniciando cámara...</div>
+            <div id="subEstado" style="font-size: 0.78rem; color: #94a3b8; max-width: 260px;">Solicitando acceso de video al navegador.</div>
+        </div>
         <div class="guia-carnet">
             <div class="oval-rostro"></div>
             <div class="silueta-hombros"></div>
@@ -161,93 +185,170 @@
     <button type="button" class="btn-captura" onclick="capturarFoto()">📸 Tomar Fotografía</button>
 
     <script>
-        const params = new URLSearchParams(window.location.search);
-        const esEmbed = params.get("embed") === "1" || params.get("compact") === "1";
-        const nonceRecibido = params.get("nonce") || "";
-        const originSolicitante = params.get("origin") || "*";
+        (function() {
+            const params = new URLSearchParams(window.location.search);
+            const esEmbed = params.get("embed") === "1" || params.get("compact") === "1";
+            const nonceRecibido = params.get("nonce") || "";
+            const originSolicitante = params.get("origin") || "*";
 
-        if (esEmbed) {
-            document.documentElement.classList.add("modo-embed");
-        }
-
-        const video = document.getElementById("videoWebcam");
-
-        navigator.mediaDevices.getUserMedia({
-            video: {
-                width: { ideal: 1280 },
-                height: { ideal: 720 },
-                facingMode: "user"
-            },
-            audio: false
-        }).then(function(stream) {
-            video.srcObject = stream;
-        }).catch(function() {
-            if (!esEmbed) {
-                alert("No se pudo acceder a la cámara.");
-            }
-        });
-
-        function capturarFoto() {
-            if (!video || video.readyState < 2) return;
-
-            const canvas = document.createElement("canvas");
-            canvas.width = 480;
-            canvas.height = 640;
-            const ctx = canvas.getContext("2d");
-
-            ctx.translate(canvas.width, 0);
-            ctx.scale(-1, 1);
-
-            const videoRatio = video.videoWidth / video.videoHeight;
-            const canvasRatio = canvas.width / canvas.height;
-            let sx, sy, sWidth, sHeight;
-
-            if (videoRatio > canvasRatio) {
-                sHeight = video.videoHeight;
-                sWidth = sHeight * canvasRatio;
-                sx = (video.videoWidth - sWidth) / 2;
-                sy = 0;
-            } else {
-                sWidth = video.videoWidth;
-                sHeight = sWidth / canvasRatio;
-                sx = 0;
-                sy = (video.videoHeight - sHeight) / 2;
+            if (esEmbed) {
+                document.documentElement.classList.add("modo-embed");
             }
 
-            ctx.drawImage(video, sx, sy, sWidth, sHeight, 0, 0, canvas.width, canvas.height);
+            const video = document.getElementById("videoWebcam");
+            const estadoEmbed = document.getElementById("estadoEmbed");
+            const textoEstado = document.getElementById("textoEstado");
+            const subEstado = document.getElementById("subEstado");
 
-            const fotoBase64 = canvas.toDataURL("image/jpeg", 0.95);
-            const payload = {
-                tipo: "CEMG_FOTO_BIOMETRICA",
-                nonce: nonceRecibido,
-                foto: fotoBase64,
-                yaReal3x4: true
-            };
+            let streamActivo = null;
+            let notificadoListo = false;
 
-            if (window.parent && window.parent !== window) {
-                const destino = /^https?:\/\//i.test(originSolicitante) ? originSolicitante : "*";
-                try {
-                    window.parent.postMessage(payload, destino);
-                } catch (e) {
-                    window.parent.postMessage(payload, "*");
+            function destinoPostMessage_() {
+                return /^https?:\/\//i.test(originSolicitante) ? originSolicitante : "*";
+            }
+
+            function enviarAlPadre_(mensaje) {
+                const destino = destinoPostMessage_();
+                if (window.parent && window.parent !== window) {
+                    try {
+                        window.parent.postMessage(mensaje, destino);
+                    } catch (e) {
+                        window.parent.postMessage(mensaje, "*");
+                    }
                 }
             }
 
-            if (window.opener && !window.opener.closed) {
-                window.opener.postMessage(fotoBase64, "*");
-                if (!esEmbed) {
+            function notificarCamaraLista_() {
+                if (notificadoListo) return;
+                notificadoListo = true;
+                if (estadoEmbed) estadoEmbed.classList.remove("visible");
+                if (esEmbed) {
+                    enviarAlPadre_({
+                        tipo: "CEMG_CAMARA_LISTA",
+                        nonce: nonceRecibido
+                    });
+                }
+            }
+
+            function notificarCamaraError_(detalle) {
+                if (estadoEmbed) {
+                    estadoEmbed.classList.add("visible");
+                    if (textoEstado) textoEstado.textContent = "Cámara no disponible";
+                    if (subEstado) subEstado.textContent = detalle || "Verifique permisos de cámara en el navegador.";
+                }
+                if (esEmbed) {
+                    enviarAlPadre_({
+                        tipo: "CEMG_CAMARA_ERROR",
+                        nonce: nonceRecibido,
+                        detalle: detalle || "getUserMedia falló"
+                    });
+                }
+            }
+
+            function detenerStream_() {
+                if (streamActivo) {
+                    try {
+                        streamActivo.getTracks().forEach(function(t) { t.stop(); });
+                    } catch (e) {}
+                    streamActivo = null;
+                }
+            }
+
+            async function iniciarCamara_() {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    notificarCamaraError_("El navegador no soporta acceso a cámara.");
+                    return;
+                }
+
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({
+                        video: {
+                            width: { ideal: 1280 },
+                            height: { ideal: 720 },
+                            facingMode: "user"
+                        },
+                        audio: false
+                    });
+
+                    streamActivo = stream;
+                    video.srcObject = stream;
+
+                    video.onloadedmetadata = function() {
+                        video.play().catch(function() {});
+                        notificarCamaraLista_();
+                    };
+
+                    if (video.readyState >= 2) {
+                        notificarCamaraLista_();
+                    }
+                } catch (err) {
+                    const msg = (err && (err.name || err.message)) ? String(err.name || err.message) : "Error de cámara";
+                    notificarCamaraError_(msg);
+                    if (!esEmbed) {
+                        alert("No se pudo acceder a la cámara: " + msg);
+                    }
+                }
+            }
+
+            function capturarFoto() {
+                if (!video || video.readyState < 2) return;
+
+                const canvas = document.createElement("canvas");
+                canvas.width = 480;
+                canvas.height = 640;
+                const ctx = canvas.getContext("2d");
+
+                ctx.translate(canvas.width, 0);
+                ctx.scale(-1, 1);
+
+                const videoRatio = video.videoWidth / video.videoHeight;
+                const canvasRatio = canvas.width / canvas.height;
+                let sx, sy, sWidth, sHeight;
+
+                if (videoRatio > canvasRatio) {
+                    sHeight = video.videoHeight;
+                    sWidth = sHeight * canvasRatio;
+                    sx = (video.videoWidth - sWidth) / 2;
+                    sy = 0;
+                } else {
+                    sWidth = video.videoWidth;
+                    sHeight = sWidth / canvasRatio;
+                    sx = 0;
+                    sy = (video.videoHeight - sHeight) / 2;
+                }
+
+                ctx.drawImage(video, sx, sy, sWidth, sHeight, 0, 0, canvas.width, canvas.height);
+
+                const fotoBase64 = canvas.toDataURL("image/jpeg", 0.95);
+                const payload = {
+                    tipo: "CEMG_FOTO_BIOMETRICA",
+                    nonce: nonceRecibido,
+                    foto: fotoBase64,
+                    yaReal3x4: true
+                };
+
+                if (esEmbed) {
+                    enviarAlPadre_(payload);
+                } else if (window.opener && !window.opener.closed) {
+                    window.opener.postMessage(fotoBase64, "*");
+                    detenerStream_();
                     window.close();
                 }
             }
-        }
 
-        window.addEventListener("message", function(ev) {
-            if (!ev || !ev.data) return;
-            if (ev.data.tipo === "CEMG_SOLICITAR_CAPTURA") {
-                if (ev.data.nonce && nonceRecibido && ev.data.nonce !== nonceRecibido) return;
-                capturarFoto();
-            }
-        }, false);
+            window.capturarFoto = capturarFoto;
+
+            window.addEventListener("message", function(ev) {
+                if (!ev || !ev.data || typeof ev.data !== "object") return;
+                if (ev.data.tipo === "CEMG_SOLICITAR_CAPTURA") {
+                    if (ev.data.nonce && nonceRecibido && ev.data.nonce !== nonceRecibido) return;
+                    capturarFoto();
+                }
+            }, false);
+
+            window.addEventListener("beforeunload", detenerStream_);
+            iniciarCamara_();
+        })();
     </script>
 </body>
 </html>
