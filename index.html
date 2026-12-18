@@ -5,9 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cámara Carnet - CEMG Juan Lindo</title>
     <style>
-        * {
-            box-sizing: border-box;
-        }
+        * { box-sizing: border-box; }
 
         html, body {
             margin: 0;
@@ -25,32 +23,62 @@
             align-items: center;
             justify-content: center;
             min-height: 100vh;
-            padding: 10px;
+            padding: 12px;
+            gap: 10px;
         }
 
         .titulo-cam {
-            margin: 0 0 5px 0;
+            margin: 0;
             color: #fef08a;
-            font-size: 1.4rem;
+            font-size: 1.25rem;
             text-align: center;
         }
 
         .subtitulo-cam {
-            margin: 0 0 15px 0;
+            margin: 0;
             color: #94a3b8;
-            font-size: 0.95rem;
+            font-size: 0.85rem;
             text-align: center;
+        }
+
+        .controles-top {
+            width: min(460px, 92vw);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .sel-cam {
+            flex: 1;
+            background: #0f172a;
+            color: #f8fafc;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 8px 10px;
+            font-size: 0.85rem;
+        }
+
+        .btn-sec {
+            background: #1e293b;
+            color: #e2e8f0;
+            border: 1px solid #475569;
+            padding: 8px 12px;
+            border-radius: 10px;
+            font-size: 0.82rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
         }
 
         .visor-container {
             position: relative;
-            width: min(520px, 94vw);
+            width: min(460px, 92vw);
             aspect-ratio: 3 / 4;
-            max-height: 78vh;
-            border-radius: 20px;
+            max-height: 68vh;
+            border-radius: 18px;
             overflow: hidden;
-            border: 4px solid #f59e0b;
-            box-shadow: 0 0 40px rgba(245, 158, 11, 0.4);
+            border: 3px solid #f59e0b;
+            box-shadow: 0 0 36px rgba(245, 158, 11, 0.35);
             background: #000;
         }
 
@@ -62,21 +90,30 @@
             display: block;
         }
 
+        .img-preview {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: none;
+            z-index: 8;
+        }
+
         .guia-carnet {
             position: absolute;
             inset: 0;
             pointer-events: none;
-            border: 2px dashed rgba(254, 240, 138, 0.3);
-            border-radius: 16px;
+            z-index: 5;
         }
 
         .oval-rostro {
             position: absolute;
-            top: 3%;
+            top: 6%;
             left: 50%;
             transform: translateX(-50%);
-            width: 66%;
-            height: 70%;
+            width: 62%;
+            height: 64%;
             border: 2px dashed rgba(52, 211, 153, 0.95);
             border-radius: 50%;
         }
@@ -86,8 +123,8 @@
             bottom: 2%;
             left: 50%;
             transform: translateX(-50%);
-            width: 84%;
-            height: 24%;
+            width: 82%;
+            height: 22%;
             border-top: 2px dashed rgba(52, 211, 153, 0.95);
             border-radius: 50% 50% 0 0;
         }
@@ -104,46 +141,61 @@
             background: #020617;
             color: #e2e8f0;
             gap: 8px;
-            z-index: 10;
+            z-index: 12;
         }
 
-        .estado-embed.visible {
-            display: flex;
-        }
+        .estado-embed.visible { display: flex; }
 
         .btn-captura {
-            margin-top: 20px;
             background: #f59e0b;
             color: #020617;
             border: none;
-            padding: 14px 40px;
-            font-size: 1.15rem;
-            font-weight: bold;
-            border-radius: 14px;
+            padding: 12px 34px;
+            font-size: 1.05rem;
+            font-weight: 800;
+            border-radius: 12px;
             cursor: pointer;
-            box-shadow: 0 4px 20px rgba(245, 158, 11, 0.5);
-            transition: all 0.2s ease;
+            box-shadow: 0 4px 20px rgba(245, 158, 11, 0.45);
+            transition: transform 0.15s ease, background-color 0.15s ease;
         }
 
         .btn-captura:hover {
             background: #fbbf24;
-            transform: scale(1.03);
+            transform: scale(1.02);
         }
 
-        /* Modo embebido dentro del modal de matricula.html */
+        .barra-preview {
+            display: none;
+            gap: 10px;
+            width: min(460px, 92vw);
+        }
+
+        .barra-preview button {
+            flex: 1;
+            padding: 11px 14px;
+            border-radius: 12px;
+            border: none;
+            font-weight: 800;
+            font-size: 0.95rem;
+            cursor: pointer;
+        }
+
         html.modo-embed,
         html.modo-embed body {
             width: 100%;
             height: 100%;
             min-height: 100%;
             padding: 0;
+            gap: 0;
             overflow: hidden;
             background: #020617;
         }
 
         html.modo-embed .titulo-cam,
         html.modo-embed .subtitulo-cam,
-        html.modo-embed .btn-captura {
+        html.modo-embed .controles-top,
+        html.modo-embed .btn-captura,
+        html.modo-embed .barra-preview {
             display: none !important;
         }
 
@@ -157,22 +209,25 @@
             border-radius: 0;
             box-shadow: none;
         }
-
-        html.modo-embed .guia-carnet {
-            border: none;
-            border-radius: 0;
-        }
     </style>
 </head>
 <body>
 
     <h2 class="titulo-cam">📷 Encuadre Carnet Oficial</h2>
-    <p class="subtitulo-cam">Alinee la cabeza dentro del óvalo y los hombros en la base</p>
+    <p class="subtitulo-cam">Alinee la cabeza completa dentro del óvalo y los hombros en la base</p>
+
+    <div class="controles-top">
+        <select id="selCamaraExt" class="sel-cam" onchange="cambiarCamaraExt()">
+            <option value="">Cámara predeterminada</option>
+        </select>
+        <button type="button" id="btnEspejoExt" class="btn-sec" onclick="alternarEspejoExt()">🔄 Espejo: SÍ</button>
+    </div>
 
     <div class="visor-container">
         <video id="videoWebcam" autoplay playsinline muted></video>
+        <img id="imgPreviewExt" class="img-preview" alt="Vista previa">
         <div id="estadoEmbed" class="estado-embed visible">
-            <div id="iconoEstado" style="font-size: 2rem;">📷</div>
+            <div style="font-size: 2rem;">📷</div>
             <div id="textoEstado" style="font-size: 0.9rem; font-weight: 700; color: #fde68a;">Iniciando cámara...</div>
             <div id="subEstado" style="font-size: 0.78rem; color: #94a3b8; max-width: 260px;">Solicitando acceso de video al navegador.</div>
         </div>
@@ -182,173 +237,312 @@
         </div>
     </div>
 
-    <button type="button" class="btn-captura" onclick="capturarFoto()">📸 Tomar Fotografía</button>
+    <button type="button" id="btnCapturarExt" class="btn-captura" onclick="capturarFoto()">📸 Tomar Fotografía</button>
+
+    <div id="barraPreviewExt" class="barra-preview">
+        <button type="button" style="background:#1e293b;color:#fff;border:1px solid #475569;" onclick="repetirFotoExt()">↩ Repetir</button>
+        <button type="button" style="background:#10b981;color:#022c22;" onclick="descargarFotoExt()">💾 Descargar JPG</button>
+    </div>
 
     <script>
-        (function() {
-            const params = new URLSearchParams(window.location.search);
-            const esEmbed = params.get("embed") === "1" || params.get("compact") === "1";
-            const nonceRecibido = params.get("nonce") || "";
-            const originSolicitante = params.get("origin") || "*";
+    (function() {
+      const params = new URLSearchParams(window.location.search);
+      const esEmbed = params.get("embed") === "1" || params.get("compact") === "1";
+      const nonceRecibido = params.get("nonce") || "";
+      const moduloSolicitante = params.get("modulo") || "general";
+      const formatoSalida = (params.get("formato") || "").toLowerCase();
+      const originSolicitante = params.get("origin") || "*";
 
-            if (esEmbed) {
-                document.documentElement.classList.add("modo-embed");
-            }
+      if (esEmbed) {
+        document.documentElement.classList.add("modo-embed");
+      } else {
+        centrarVentanaPopup_();
+      }
 
-            const video = document.getElementById("videoWebcam");
-            const estadoEmbed = document.getElementById("estadoEmbed");
-            const textoEstado = document.getElementById("textoEstado");
-            const subEstado = document.getElementById("subEstado");
+      const video = document.getElementById("videoWebcam");
+      const estadoEmbed = document.getElementById("estadoEmbed");
+      const textoEstado = document.getElementById("textoEstado");
+      const subEstado = document.getElementById("subEstado");
+      const selCamara = document.getElementById("selCamaraExt");
+      const btnEspejo = document.getElementById("btnEspejoExt");
+      const btnCapturar = document.getElementById("btnCapturarExt");
+      const barraPreview = document.getElementById("barraPreviewExt");
+      const imgPreview = document.getElementById("imgPreviewExt");
 
-            let streamActivo = null;
-            let notificadoListo = false;
+      let streamActivo = null;
+      let notificadoListo = false;
+      let modoEspejo = true;
+      let deviceIdActual = "";
+      let fotoPendientePreview = "";
 
-            function destinoPostMessage_() {
-                return /^https?:\/\//i.test(originSolicitante) ? originSolicitante : "*";
-            }
+      function centrarVentanaPopup_() {
+        if (window.top !== window.self) return;
+        try {
+          const scr = window.screen || {};
+          const availW = scr.availWidth || window.innerWidth || 1024;
+          const availH = scr.availHeight || window.innerHeight || 768;
+          const availL = typeof scr.availLeft === "number" ? scr.availLeft : 0;
+          const availT = typeof scr.availTop === "number" ? scr.availTop : 0;
+          const w = Math.min(540, Math.max(360, availW - 40));
+          const h = Math.min(760, Math.max(540, availH - 40));
+          const x = Math.round(availL + (availW - w) / 2);
+          const y = Math.round(availT + (availH - h) / 2);
+          if (window.opener) {
+            try { window.resizeTo(w, h); } catch (e1) {}
+            try { window.moveTo(x, y); } catch (e2) {}
+          }
+        } catch (e) {}
+      }
 
-            function enviarAlPadre_(mensaje) {
-                const destino = destinoPostMessage_();
-                if (window.parent && window.parent !== window) {
-                    try {
-                        window.parent.postMessage(mensaje, destino);
-                    } catch (e) {
-                        window.parent.postMessage(mensaje, "*");
-                    }
-                }
-            }
+      function destinoPostMessage_() {
+        return /^https?:\/\//i.test(originSolicitante) ? originSolicitante : "*";
+      }
 
-            function notificarCamaraLista_() {
-                if (notificadoListo) return;
-                notificadoListo = true;
-                if (estadoEmbed) estadoEmbed.classList.remove("visible");
-                if (esEmbed) {
-                    enviarAlPadre_({
-                        tipo: "CEMG_CAMARA_LISTA",
-                        nonce: nonceRecibido
-                    });
-                }
-            }
+      function enviarAlLlamador_(mensaje) {
+        const destino = destinoPostMessage_();
+        const objetivo = esEmbed
+          ? (window.parent && window.parent !== window ? window.parent : null)
+          : (window.opener && !window.opener.closed ? window.opener : null);
+        if (!objetivo) return false;
+        try {
+          objetivo.postMessage(mensaje, destino);
+          return true;
+        } catch (e) {
+          try {
+            objetivo.postMessage(mensaje, "*");
+            return true;
+          } catch (e2) {}
+        }
+        return false;
+      }
 
-            function notificarCamaraError_(detalle) {
-                if (estadoEmbed) {
-                    estadoEmbed.classList.add("visible");
-                    if (textoEstado) textoEstado.textContent = "Cámara no disponible";
-                    if (subEstado) subEstado.textContent = detalle || "Verifique permisos de cámara en el navegador.";
-                }
-                if (esEmbed) {
-                    enviarAlPadre_({
-                        tipo: "CEMG_CAMARA_ERROR",
-                        nonce: nonceRecibido,
-                        detalle: detalle || "getUserMedia falló"
-                    });
-                }
-            }
+      function aplicarEspejoVisual_() {
+        if (video) video.style.transform = modoEspejo ? "scaleX(-1)" : "none";
+        if (btnEspejo) btnEspejo.textContent = modoEspejo ? "🔄 Espejo: SÍ" : "🔄 Espejo: NO";
+      }
 
-            function detenerStream_() {
-                if (streamActivo) {
-                    try {
-                        streamActivo.getTracks().forEach(function(t) { t.stop(); });
-                    } catch (e) {}
-                    streamActivo = null;
-                }
-            }
+      async function cargarListaCamaras_() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices || !selCamara) return;
+        try {
+          const devs = await navigator.mediaDevices.enumerateDevices();
+          const cams = devs.filter(function(d) { return d.kind === "videoinput"; });
+          selCamara.innerHTML = "";
+          if (cams.length === 0) {
+            const opt = document.createElement("option");
+            opt.value = "";
+            opt.textContent = "Cámara predeterminada";
+            selCamara.appendChild(opt);
+            return;
+          }
+          cams.forEach(function(cam, i) {
+            const opt = document.createElement("option");
+            opt.value = cam.deviceId || "";
+            opt.textContent = cam.label || ("Cámara " + (i + 1));
+            if (deviceIdActual && cam.deviceId === deviceIdActual) opt.selected = true;
+            selCamara.appendChild(opt);
+          });
+        } catch (e) {}
+      }
 
-            async function iniciarCamara_() {
-                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                    notificarCamaraError_("El navegador no soporta acceso a cámara.");
-                    return;
-                }
+      function notificarCamaraLista_() {
+        if (estadoEmbed) estadoEmbed.classList.remove("visible");
+        cargarListaCamaras_();
+        if (notificadoListo) return;
+        notificadoListo = true;
+        if (esEmbed) {
+          enviarAlLlamador_({
+            tipo: "CEMG_CAMARA_LISTA",
+            nonce: nonceRecibido,
+            modulo: moduloSolicitante
+          });
+        }
+      }
 
-                try {
-                    const stream = await navigator.mediaDevices.getUserMedia({
-                        video: {
-                            width: { ideal: 1280 },
-                            height: { ideal: 720 },
-                            facingMode: "user"
-                        },
-                        audio: false
-                    });
+      function notificarCamaraError_(detalle) {
+        if (estadoEmbed) {
+          estadoEmbed.classList.add("visible");
+          if (textoEstado) textoEstado.textContent = "Cámara no disponible";
+          if (subEstado) subEstado.textContent = detalle || "Verifique permisos de cámara en el navegador.";
+        }
+        if (esEmbed) {
+          enviarAlLlamador_({
+            tipo: "CEMG_CAMARA_ERROR",
+            nonce: nonceRecibido,
+            modulo: moduloSolicitante,
+            detalle: detalle || "getUserMedia falló"
+          });
+        }
+      }
 
-                    streamActivo = stream;
-                    video.srcObject = stream;
+      function detenerStream_() {
+        if (streamActivo) {
+          try {
+            streamActivo.getTracks().forEach(function(t) { t.stop(); });
+          } catch (e) {}
+          streamActivo = null;
+        }
+      }
 
-                    video.onloadedmetadata = function() {
-                        video.play().catch(function() {});
-                        notificarCamaraLista_();
-                    };
+      async function iniciarCamara_(deviceIdSolicitado) {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          notificarCamaraError_("El navegador no soporta acceso a cámara.");
+          return;
+        }
 
-                    if (video.readyState >= 2) {
-                        notificarCamaraLista_();
-                    }
-                } catch (err) {
-                    const msg = (err && (err.name || err.message)) ? String(err.name || err.message) : "Error de cámara";
-                    notificarCamaraError_(msg);
-                    if (!esEmbed) {
-                        alert("No se pudo acceder a la cámara: " + msg);
-                    }
-                }
-            }
+        detenerStream_();
+        if (typeof deviceIdSolicitado === "string") deviceIdActual = deviceIdSolicitado;
 
-            function capturarFoto() {
-                if (!video || video.readyState < 2) return;
+        const videoCfg = deviceIdActual
+          ? { deviceId: { exact: deviceIdActual }, width: { ideal: 1280 }, height: { ideal: 960 } }
+          : { width: { ideal: 1280 }, height: { ideal: 960 }, facingMode: "user" };
 
-                const canvas = document.createElement("canvas");
-                canvas.width = 480;
-                canvas.height = 640;
-                const ctx = canvas.getContext("2d");
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: videoCfg, audio: false });
+          streamActivo = stream;
+          const tracks = stream.getVideoTracks();
+          if (tracks.length > 0 && tracks[0].getSettings) {
+            const st = tracks[0].getSettings();
+            if (st.deviceId) deviceIdActual = st.deviceId;
+          }
+          video.srcObject = stream;
+          aplicarEspejoVisual_();
 
-                ctx.translate(canvas.width, 0);
-                ctx.scale(-1, 1);
+          video.onloadedmetadata = function() {
+            video.play().catch(function() {});
+            notificarCamaraLista_();
+          };
+          if (video.readyState >= 2) notificarCamaraLista_();
+        } catch (err) {
+          if (deviceIdActual) {
+            deviceIdActual = "";
+            return iniciarCamara_("");
+          }
+          const msg = (err && (err.name || err.message)) ? String(err.name || err.message) : "Error de cámara";
+          notificarCamaraError_(msg);
+        }
+      }
 
-                const videoRatio = video.videoWidth / video.videoHeight;
-                const canvasRatio = canvas.width / canvas.height;
-                let sx, sy, sWidth, sHeight;
+      function generarRecorte3x4_() {
+        if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return "";
+        const canvas = document.createElement("canvas");
+        canvas.width = 600;
+        canvas.height = 800;
+        const ctx = canvas.getContext("2d");
 
-                if (videoRatio > canvasRatio) {
-                    sHeight = video.videoHeight;
-                    sWidth = sHeight * canvasRatio;
-                    sx = (video.videoWidth - sWidth) / 2;
-                    sy = 0;
-                } else {
-                    sWidth = video.videoWidth;
-                    sHeight = sWidth / canvasRatio;
-                    sx = 0;
-                    sy = (video.videoHeight - sHeight) / 2;
-                }
+        if (modoEspejo) {
+          ctx.translate(canvas.width, 0);
+          ctx.scale(-1, 1);
+        }
 
-                ctx.drawImage(video, sx, sy, sWidth, sHeight, 0, 0, canvas.width, canvas.height);
+        const videoRatio = video.videoWidth / video.videoHeight;
+        const canvasRatio = canvas.width / canvas.height;
+        let sx, sy, sWidth, sHeight;
 
-                const fotoBase64 = canvas.toDataURL("image/jpeg", 0.95);
-                const payload = {
-                    tipo: "CEMG_FOTO_BIOMETRICA",
-                    nonce: nonceRecibido,
-                    foto: fotoBase64,
-                    yaReal3x4: true
-                };
+        if (videoRatio > canvasRatio) {
+          sHeight = video.videoHeight;
+          sWidth = sHeight * canvasRatio;
+          sx = (video.videoWidth - sWidth) / 2;
+          sy = 0;
+        } else {
+          sWidth = video.videoWidth;
+          sHeight = sWidth / canvasRatio;
+          sx = 0;
+          sy = (video.videoHeight - sHeight) / 2;
+        }
 
-                if (esEmbed) {
-                    enviarAlPadre_(payload);
-                } else if (window.opener && !window.opener.closed) {
-                    window.opener.postMessage(fotoBase64, "*");
-                    detenerStream_();
-                    window.close();
-                }
-            }
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(video, sx, sy, sWidth, sHeight, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL("image/jpeg", 0.95);
+      }
 
-            window.capturarFoto = capturarFoto;
+      function capturarFoto() {
+        const fotoBase64 = generarRecorte3x4_();
+        if (!fotoBase64) return;
 
-            window.addEventListener("message", function(ev) {
-                if (!ev || !ev.data || typeof ev.data !== "object") return;
-                if (ev.data.tipo === "CEMG_SOLICITAR_CAPTURA") {
-                    if (ev.data.nonce && nonceRecibido && ev.data.nonce !== nonceRecibido) return;
-                    capturarFoto();
-                }
-            }, false);
+        const payload = {
+          tipo: "CEMG_FOTO_BIOMETRICA",
+          nonce: nonceRecibido,
+          modulo: moduloSolicitante,
+          foto: fotoBase64,
+          yaReal3x4: true
+        };
 
-            window.addEventListener("beforeunload", detenerStream_);
-            iniciarCamara_();
-        })();
+        if (esEmbed) {
+          enviarAlLlamador_(payload);
+          return;
+        }
+
+        if (window.opener && !window.opener.closed) {
+          const enviarObjeto = (formatoSalida === "obj" || Boolean(nonceRecibido));
+          enviarAlLlamador_(enviarObjeto ? payload : fotoBase64);
+          detenerStream_();
+          window.close();
+          return;
+        }
+
+        fotoPendientePreview = fotoBase64;
+        if (imgPreview) {
+          imgPreview.src = fotoBase64;
+          imgPreview.style.display = "block";
+        }
+        if (btnCapturar) btnCapturar.style.display = "none";
+        if (barraPreview) barraPreview.style.display = "flex";
+      }
+
+      window.capturarFoto = capturarFoto;
+
+      window.alternarEspejoExt = function() {
+        modoEspejo = !modoEspejo;
+        aplicarEspejoVisual_();
+      };
+
+      window.cambiarCamaraExt = function() {
+        if (!selCamara) return;
+        iniciarCamara_(selCamara.value || "");
+      };
+
+      window.repetirFotoExt = function() {
+        fotoPendientePreview = "";
+        if (imgPreview) { imgPreview.src = ""; imgPreview.style.display = "none"; }
+        if (barraPreview) barraPreview.style.display = "none";
+        if (btnCapturar) btnCapturar.style.display = "inline-flex";
+      };
+
+      window.descargarFotoExt = function() {
+        if (!fotoPendientePreview) return;
+        const a = document.createElement("a");
+        a.href = fotoPendientePreview;
+        a.download = "Foto_Carnet_CEMG_" + Date.now() + ".jpg";
+        a.click();
+      };
+
+      window.addEventListener("message", function(ev) {
+        if (!ev || !ev.data || typeof ev.data !== "object") return;
+        if (ev.data.nonce && nonceRecibido && ev.data.nonce !== nonceRecibido) return;
+        if (ev.data.tipo === "CEMG_SOLICITAR_CAPTURA") {
+          capturarFoto();
+        } else if (ev.data.tipo === "CEMG_DETENER_CAMARA") {
+          detenerStream_();
+        } else if (ev.data.tipo === "CEMG_CAMBIAR_CAMARA") {
+          if (ev.data.accion === "toggleMirror") window.alternarEspejoExt();
+          else if (typeof ev.data.deviceId === "string") iniciarCamara_(ev.data.deviceId);
+        }
+      }, false);
+
+      window.addEventListener("beforeunload", function() {
+        detenerStream_();
+        if (!esEmbed && window.opener && !window.opener.closed) {
+          enviarAlLlamador_({
+            tipo: "CEMG_CAMARA_CERRADA",
+            nonce: nonceRecibido,
+            modulo: moduloSolicitante
+          });
+        }
+      });
+
+      iniciarCamara_("");
+    })();
     </script>
 </body>
 </html>
