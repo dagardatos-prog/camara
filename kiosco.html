@@ -3,18 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#020617" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Kiosco Biométrico · C.E.M.G. Juan Lindo</title>
   <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
   <style>
     :root {
-      --bg: #050a18;
-      --panel: #0b1326;
-      --card: #111c36;
-      --border: rgba(148, 163, 184, 0.22);
+      --bg: #020617;
+      --panel: rgba(9, 15, 32, 0.94);
+      --card: rgba(15, 23, 42, 0.72);
+      --border: rgba(148, 163, 184, 0.28);
       --text: #f8fafc;
-      --muted: #94a3b8;
+      --muted: #cbd5e1;
       --blue: #38bdf8;
       --green: #22c55e;
       --amber: #f59e0b;
@@ -24,55 +28,51 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     html, body {
+      position: fixed;
+      inset: 0;
       width: 100%;
+      width: 100vw;
       height: 100%;
+      height: 100vh;
       height: 100dvh;
+      margin: 0;
+      padding: 0;
       overflow: hidden;
-      background: var(--bg);
+      background: #000;
       color: var(--text);
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       user-select: none;
       -webkit-user-select: none;
+      overscroll-behavior: none;
+      touch-action: manipulation;
     }
 
-    .app {
-      width: 100%;
-      height: 100%;
-      display: grid;
-      grid-template-columns: minmax(0, 1.85fr) minmax(300px, 0.85fr);
-      gap: 10px;
-      padding: 10px;
-      background: var(--bg);
-    }
-
-    @media (max-width: 900px) {
-      .app {
-        grid-template-columns: 1fr;
-        grid-template-rows: minmax(0, 1.35fr) minmax(240px, 0.9fr);
-        padding: 6px;
-        gap: 6px;
-      }
-    }
-
-    /* PANTALLA DE CÁMARA LIMPIA */
+    /* CÁMARA AL 100% DE LA PANTALLA DEL DISPOSITIVO */
     .cam-stage {
-      position: relative;
+      position: fixed;
+      inset: 0;
       width: 100%;
+      width: 100vw;
       height: 100%;
-      border-radius: 16px;
+      height: 100vh;
+      height: 100dvh;
+      margin: 0;
+      padding: 0;
       overflow: hidden;
-      background: #020617;
-      border: 1px solid var(--border);
+      background: var(--bg);
       cursor: pointer;
     }
 
     #camVideo {
       position: absolute;
       inset: 0;
+      display: block;
       width: 100%;
       height: 100%;
       object-fit: cover;
+      object-position: center;
       background: #000;
+      z-index: 1;
     }
 
     #camVideo.mirrored {
@@ -87,62 +87,268 @@
       justify-content: center;
       pointer-events: none;
       z-index: 4;
+      padding: 72px 16px 104px;
     }
 
     .oval-guide {
-      height: 76%;
-      max-height: 540px;
+      height: 100%;
+      max-height: min(62dvh, 560px);
+      max-width: 78vw;
       aspect-ratio: 3 / 4;
-      max-width: 82%;
       border-radius: 50%;
-      border: 2.5px dashed rgba(250, 204, 21, 0.82);
+      border: 2.5px dashed rgba(250, 204, 21, 0.85);
       transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
     }
 
     .oval-guide.track {
       border-color: rgba(56, 189, 248, 0.95);
-      box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.4);
     }
 
     .oval-guide.ok {
-      border: 3.5px solid var(--green);
-      box-shadow: 0 0 28px rgba(34, 197, 94, 0.55);
+      border: 4px solid var(--green);
+      box-shadow: 0 0 32px rgba(34, 197, 94, 0.65);
       transform: scale(1.02);
     }
 
     .oval-guide.warn {
-      border: 3.5px solid var(--amber);
-      box-shadow: 0 0 28px rgba(245, 158, 11, 0.55);
+      border: 4px solid var(--amber);
+      box-shadow: 0 0 32px rgba(245, 158, 11, 0.65);
     }
 
     .oval-guide.err {
-      border: 3.5px solid var(--red);
-      box-shadow: 0 0 28px rgba(239, 68, 68, 0.55);
+      border: 4px solid var(--red);
+      box-shadow: 0 0 32px rgba(239, 68, 68, 0.65);
     }
 
-    /* HUD OVERLAY: SOLO APARECE AL TOCAR LA PANTALLA */
+    /* BARRA SUPERIOR FLOTANTE Y COMPACTA */
+    .top-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 8;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 14px max(14px, env(safe-area-inset-left));
+      background: linear-gradient(180deg, rgba(2, 6, 23, 0.78) 0%, rgba(2, 6, 23, 0.36) 70%, transparent 100%);
+      flex-wrap: wrap;
+    }
+
+    .brand-box {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .school-title {
+      font-size: 14px;
+      font-weight: 900;
+      letter-spacing: 0.3px;
+      color: #fff;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+    }
+
+    .school-sub {
+      font-size: 11px;
+      color: #cbd5e1;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+    }
+
+    .badge-base {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid var(--border);
+      color: #e2e8f0;
+      white-space: nowrap;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    .top-metrics {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .kpis-inline {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .kpi-mini {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px 9px;
+      text-align: center;
+      min-width: 56px;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    .kpi-val {
+      font-size: 15px;
+      font-weight: 900;
+      line-height: 1.05;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-lbl {
+      font-size: 9px;
+      font-weight: 800;
+      color: #cbd5e1;
+      letter-spacing: 0.35px;
+      margin-top: 1px;
+    }
+
+    .clock-box {
+      text-align: right;
+      padding-left: 4px;
+    }
+
+    .clock-time {
+      font-size: 22px;
+      font-weight: 900;
+      color: var(--blue);
+      letter-spacing: 0.6px;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+    }
+
+    .clock-date {
+      font-size: 10px;
+      color: #e2e8f0;
+      margin-top: 2px;
+      text-transform: capitalize;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+    }
+
+    /* TARJETA DE ESTADO FLOTANTE EN LA PARTE INFERIOR */
+    .bottom-overlay {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 9;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 16px max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      background: linear-gradient(0deg, rgba(2, 6, 23, 0.82) 0%, rgba(2, 6, 23, 0.36) 72%, transparent 100%);
+    }
+
+    .status-card {
+      width: 100%;
+      max-width: 560px;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      text-align: center;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: border-color 0.18s ease, background 0.18s ease;
+    }
+
+    .status-card.ok {
+      border-color: rgba(34, 197, 94, 0.9);
+      background: rgba(20, 83, 45, 0.82);
+    }
+
+    .status-card.warn {
+      border-color: rgba(245, 158, 11, 0.92);
+      background: rgba(120, 53, 15, 0.82);
+    }
+
+    .status-card.err {
+      border-color: rgba(239, 68, 68, 0.92);
+      background: rgba(127, 29, 29, 0.82);
+    }
+
+    .st-tag {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      color: #cbd5e1;
+    }
+
+    .st-title {
+      font-size: 17px;
+      font-weight: 900;
+      color: #fff;
+      line-height: 1.18;
+    }
+
+    .st-sub {
+      font-size: 12px;
+      color: #e2e8f0;
+    }
+
+    .tap-hint {
+      font-size: 10px;
+      color: rgba(226, 232, 240, 0.72);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+      transition: opacity 0.2s ease;
+    }
+
+    .cam-stage.hud-visible .tap-hint {
+      opacity: 0;
+    }
+
+    /* HUD DE CONTROLES: SOLO APARECE AL TOCAR LA PANTALLA */
     .cam-hud {
-      position: absolute;
+      position: fixed;
       inset: 0;
-      z-index: 10;
+      z-index: 15;
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.22s ease;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: 12px;
-      background: linear-gradient(180deg, rgba(2, 6, 23, 0.45) 0%, transparent 24%, transparent 76%, rgba(2, 6, 23, 0.58) 100%);
+      padding: calc(max(10px, env(safe-area-inset-top)) + 64px) max(12px, env(safe-area-inset-right)) calc(max(10px, env(safe-area-inset-bottom)) + 102px) max(12px, env(safe-area-inset-left));
+      background: rgba(2, 6, 23, 0.28);
     }
 
     .cam-stage.hud-visible .cam-hud {
       opacity: 1;
+      pointer-events: none;
+    }
+
+    .cam-stage.hud-visible .hud-top-bar,
+    .cam-stage.hud-visible .hud-bottom-bar {
       pointer-events: auto;
     }
 
-    .hud-top {
+    .hud-top-bar {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
       gap: 8px;
       flex-wrap: wrap;
@@ -156,20 +362,15 @@
     }
 
     .pill {
-      background: rgba(15, 23, 42, 0.88);
+      background: rgba(15, 23, 42, 0.9);
       border: 1px solid var(--border);
-      color: #e2e8f0;
-      padding: 6px 12px;
+      color: #f1f5f9;
+      padding: 6px 11px;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 700;
-      backdrop-filter: blur(6px);
-    }
-
-    .pill.personal {
-      background: rgba(120, 53, 15, 0.9);
-      border-color: rgba(251, 191, 36, 0.55);
-      color: #fde68a;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
     }
 
     .hud-actions {
@@ -184,8 +385,8 @@
       min-width: 38px;
       padding: 0 12px;
       border-radius: 10px;
-      border: 1px solid rgba(148, 163, 184, 0.35);
-      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      background: rgba(15, 23, 42, 0.92);
       color: #fff;
       font-size: 13px;
       font-weight: 700;
@@ -194,6 +395,8 @@
       align-items: center;
       justify-content: center;
       gap: 6px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
     }
 
     .hud-btn.primary {
@@ -201,19 +404,62 @@
       border-color: #38bdf8;
     }
 
-    .hud-bottom {
+    .hud-bottom-bar {
+      width: 100%;
+      max-width: 560px;
+      margin: 0 auto;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 6px;
     }
 
+    .manual-row {
+      width: 100%;
+      display: flex;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 6px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    .manual-row input {
+      flex: 1;
+      min-width: 0;
+      background: #020617;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 9px;
+      padding: 9px 11px;
+      color: #fff;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .manual-row input:focus {
+      border-color: var(--blue);
+    }
+
+    .manual-row button {
+      background: #0284c7;
+      border: 1px solid #38bdf8;
+      color: #fff;
+      font-weight: 800;
+      font-size: 13px;
+      padding: 0 16px;
+      border-radius: 9px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
     .diag-bar {
       width: 100%;
-      background: rgba(2, 6, 23, 0.9);
+      background: rgba(2, 6, 23, 0.92);
       border: 1px solid rgba(148, 163, 184, 0.25);
       border-radius: 10px;
-      padding: 6px 10px;
+      padding: 5px 10px;
       font-size: 11px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       color: #cbd5e1;
@@ -223,124 +469,41 @@
       text-align: center;
     }
 
-    .cam-err-box {
-      position: absolute;
+    /* PANEL LATERAL DESLIZABLE DE HISTORIAL (SOLO AL ABRIRLO) */
+    .drawer-bg {
+      position: fixed;
       inset: 0;
-      z-index: 20;
+      z-index: 30;
+      background: rgba(2, 6, 23, 0.58);
       display: none;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      padding: 20px;
-      text-align: center;
-      background: rgba(2, 6, 23, 0.92);
+      justify-content: flex-end;
     }
 
-    .cam-err-box.show { display: flex; }
+    .drawer-bg.open {
+      display: flex;
+    }
 
-    /* PANEL DERECHO */
-    .sidebar {
+    .drawer-panel {
+      width: 100%;
+      max-width: 390px;
+      height: 100%;
       background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 12px;
+      border-left: 1px solid var(--border);
+      padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) 14px;
       display: flex;
       flex-direction: column;
       gap: 10px;
-      min-height: 0;
-      overflow: hidden;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
     }
 
-    .side-head {
+    .drawer-head {
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
       gap: 8px;
-    }
-
-    .school-title { font-size: 14px; font-weight: 800; color: #fff; }
-    .school-sub { font-size: 11px; color: var(--muted); }
-
-    .badge-base {
-      font-size: 11px;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: rgba(15, 23, 42, 0.9);
-      border: 1px solid var(--border);
-      color: #cbd5e1;
-      white-space: nowrap;
-    }
-
-    .clock-box { text-align: center; padding: 4px 0; }
-    .clock-time {
-      font-size: 30px;
-      font-weight: 900;
-      color: var(--blue);
-      letter-spacing: 1px;
-      line-height: 1.05;
-      font-variant-numeric: tabular-nums;
-    }
-    .clock-date {
-      font-size: 11px;
-      color: var(--muted);
-      margin-top: 2px;
-      text-transform: capitalize;
-    }
-
-    .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .kpi {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 8px 6px;
-      text-align: center;
-    }
-    .kpi-val { font-size: 20px; font-weight: 900; line-height: 1.1; }
-    .kpi-lbl { font-size: 10px; font-weight: 700; color: var(--muted); margin-top: 3px; letter-spacing: 0.4px; }
-
-    .status-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 12px;
-      min-height: 70px;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      gap: 3px;
-    }
-    .status-card.ok { border-color: rgba(34, 197, 94, 0.7); background: rgba(20, 83, 45, 0.35); }
-    .status-card.warn { border-color: rgba(245, 158, 11, 0.75); background: rgba(120, 53, 15, 0.35); }
-    .status-card.err { border-color: rgba(239, 68, 68, 0.75); background: rgba(127, 29, 29, 0.35); }
-
-    .st-tag { font-size: 10px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: var(--muted); }
-    .st-title { font-size: 15px; font-weight: 900; color: #fff; line-height: 1.2; }
-    .st-sub { font-size: 11px; color: #cbd5e1; }
-
-    .manual-row { display: flex; gap: 6px; }
-    .manual-row input {
-      flex: 1;
-      min-width: 0;
-      background: #060d1f;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 9px 11px;
-      color: #fff;
-      font-size: 13px;
-      outline: none;
-    }
-    .manual-row input:focus { border-color: var(--blue); }
-    .manual-row button {
-      background: #1e293b;
-      border: 1px solid var(--border);
-      color: #fff;
-      font-weight: 700;
-      font-size: 13px;
-      padding: 0 14px;
-      border-radius: 10px;
-      cursor: pointer;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
     }
 
     .feed-list {
@@ -351,11 +514,12 @@
       flex-direction: column;
       gap: 6px;
       padding-right: 2px;
+      -webkit-overflow-scrolling: touch;
     }
 
     .feed-item {
-      background: rgba(15, 23, 42, 0.8);
-      border: 1px solid rgba(148, 163, 184, 0.14);
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.16);
       border-radius: 10px;
       padding: 8px 10px;
       display: flex;
@@ -363,15 +527,62 @@
       align-items: center;
       gap: 8px;
     }
-    .feed-name { font-size: 12px; font-weight: 800; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .feed-meta { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .feed-right { text-align: right; flex-shrink: 0; }
-    .feed-badge { font-size: 11px; font-weight: 900; }
+
+    .feed-name {
+      font-size: 13px;
+      font-weight: 800;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .feed-meta {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .feed-right {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .feed-badge {
+      font-size: 11px;
+      font-weight: 900;
+    }
+
     .feed-badge.in { color: var(--green); }
     .feed-badge.out { color: #c084fc; }
     .feed-badge.late { color: var(--amber); }
-    .feed-time { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
+    .feed-time {
+      font-size: 10px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ERROR DE CÁMARA */
+    .cam-err-box {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 24px;
+      text-align: center;
+      background: rgba(2, 6, 23, 0.94);
+    }
+
+    .cam-err-box.show { display: flex; }
+
+    /* MODAL DE CONFIGURACIÓN */
     .modal-bg {
       position: fixed;
       inset: 0;
@@ -382,6 +593,7 @@
       justify-content: center;
       padding: 16px;
     }
+
     .modal-bg.open { display: flex; }
 
     .modal-card {
@@ -395,7 +607,15 @@
       flex-direction: column;
       gap: 12px;
     }
-    .modal-card label { display: block; font-size: 12px; font-weight: 700; color: #cbd5e1; margin-bottom: 4px; }
+
+    .modal-card label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #cbd5e1;
+      margin-bottom: 4px;
+    }
+
     .modal-card input, .modal-card select {
       width: 100%;
       background: #020617;
@@ -405,91 +625,135 @@
       color: #fff;
       font-size: 13px;
     }
-    .modal-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+
+    .modal-btns {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 4px;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 640px) {
+      .top-overlay {
+        padding: max(8px, env(safe-area-inset-top)) 10px 12px;
+        gap: 6px;
+      }
+      .school-title { font-size: 13px; }
+      .clock-time { font-size: 19px; }
+      .kpi-mini { min-width: 48px; padding: 3px 6px; }
+      .kpi-val { font-size: 14px; }
+      .cam-hud {
+        padding-top: calc(max(8px, env(safe-area-inset-top)) + 92px);
+        padding-bottom: calc(max(8px, env(safe-area-inset-bottom)) + 106px);
+      }
+      .oval-wrap {
+        padding: 92px 16px 108px;
+      }
+      .hud-btn {
+        height: 36px;
+        padding: 0 10px;
+        font-size: 12px;
+      }
+      .st-title { font-size: 15px; }
+    }
   </style>
 </head>
 <body>
-  <div class="app">
-    <section id="stageCam" class="cam-stage" onclick="toggleCamHud(event)" ondblclick="toggleFullscreen(event)">
-      <video id="camVideo" autoplay muted playsinline></video>
+  <section id="stageCam" class="cam-stage" onclick="toggleCamHud(event)" ondblclick="toggleFullscreen(event)">
+    <video id="camVideo" autoplay muted playsinline></video>
 
-      <div class="oval-wrap">
-        <div id="ovalGuide" class="oval-guide"></div>
+    <div class="oval-wrap">
+      <div id="ovalGuide" class="oval-guide"></div>
+    </div>
+
+    <!-- INFORMACIÓN SUPERIOR FLOTANTE (NO ROBA PANTALLA) -->
+    <header class="top-overlay">
+      <div class="brand-box">
+        <div class="brand-row">
+          <span class="school-title">C.E.M.G. JUAN LINDO</span>
+          <span id="badgeBase" class="badge-base">0 rostros · 0 QR</span>
+        </div>
+        <div id="subInfo" class="school-sub">Año -- · Tablet Kiosco</div>
       </div>
 
-      <!-- HUD QUE SOLO APARECE AL TOCAR LA PANTALLA -->
-      <div id="camHud" class="cam-hud">
-        <div class="hud-top">
-          <div class="hud-pills" onclick="event.stopPropagation()">
-            <span id="pillTipo" class="pill">👨‍🎓 Estudiantes</span>
-            <span id="pillModo" class="pill">Modo: AUTO</span>
-            <span id="pillIA" class="pill">Iniciando cámara e IA...</span>
+      <div class="top-metrics">
+        <div class="kpis-inline">
+          <div class="kpi-mini">
+            <div id="kpiIn" class="kpi-val" style="color:#38bdf8;">0</div>
+            <div class="kpi-lbl">INGRESOS</div>
           </div>
-          <div class="hud-actions" onclick="event.stopPropagation()">
-            <button type="button" class="hud-btn primary" onclick="toggleFullscreen(event); resetHudTimer();">⛶ Pantalla Completa</button>
-            <button type="button" class="hud-btn" onclick="cambiarCamara(); resetHudTimer();">🔄 Cámara</button>
-            <button type="button" id="btnVoz" class="hud-btn" onclick="toggleVoz(); resetHudTimer();">🔊 Voz ON</button>
-            <button type="button" class="hud-btn" onclick="abrirConfig(); resetHudTimer();">⚙ Config</button>
+          <div class="kpi-mini">
+            <div id="kpiOut" class="kpi-val" style="color:#c084fc;">0</div>
+            <div class="kpi-lbl">SALIDAS</div>
+          </div>
+          <div class="kpi-mini">
+            <div id="kpiInside" class="kpi-val" style="color:#34d399;">0</div>
+            <div class="kpi-lbl">EN CENTRO</div>
           </div>
         </div>
+        <div class="clock-box">
+          <div id="clockTime" class="clock-time">--:--:--</div>
+          <div id="clockDate" class="clock-date">Sincronizando...</div>
+        </div>
+      </div>
+    </header>
 
-        <div class="hud-bottom" onclick="event.stopPropagation()">
-          <span class="pill">Ubique su rostro en el óvalo o muestre el QR del carnet</span>
-          <div id="diagBar" class="diag-bar">v6.8 | Iniciando...</div>
+    <!-- HUD DE CONTROLES (SOLO APARECE AL TOCAR LA PANTALLA) -->
+    <div id="camHud" class="cam-hud">
+      <div class="hud-top-bar" onclick="event.stopPropagation()">
+        <div class="hud-pills">
+          <span id="pillModo" class="pill">Modo: AUTO</span>
+          <span id="pillIA" class="pill">Iniciando cámara e IA...</span>
+        </div>
+        <div class="hud-actions">
+          <button type="button" class="hud-btn primary" onclick="toggleFullscreen(event); resetHudTimer();">⛶ Pantalla Completa</button>
+          <button type="button" class="hud-btn" onclick="cambiarCamara(); resetHudTimer();">🔄 Cámara</button>
+          <button type="button" id="btnVoz" class="hud-btn" onclick="toggleVoz(); resetHudTimer();">🔊 Voz ON</button>
+          <button type="button" class="hud-btn" onclick="abrirBitacora(event);">📋 Historial</button>
+          <button type="button" class="hud-btn" onclick="abrirConfig(); resetHudTimer();">⚙ Config</button>
         </div>
       </div>
 
-      <div id="camErrBox" class="cam-err-box" onclick="event.stopPropagation()">
-        <div style="font-size:16px;font-weight:800;color:#fca5a5;">No se pudo abrir la cámara</div>
-        <div id="camErrTxt" style="font-size:13px;color:#cbd5e1;max-width:360px;"></div>
-        <button type="button" class="hud-btn primary" onclick="iniciarCamara()">Reintentar cámara</button>
+      <div class="hud-bottom-bar" onclick="event.stopPropagation()">
+        <form class="manual-row" onsubmit="registrarManual(event)">
+          <input id="inpManual" type="text" inputmode="numeric" autocomplete="off" placeholder="DNI manual (sin guiones)..." onfocus="resetHudTimer()" oninput="resetHudTimer()" />
+          <button type="submit">Marcar</button>
+        </form>
+        <div id="diagBar" class="diag-bar">v6.8 | Iniciando...</div>
       </div>
-    </section>
+    </div>
 
-    <aside class="sidebar">
-      <div class="side-head">
-        <div>
-          <div class="school-title">C.E.M.G. JUAN LINDO</div>
-          <div id="subInfo" class="school-sub">Año -- · Tablet Kiosco</div>
-        </div>
-        <span id="badgeBase" class="badge-base">0 rostros · 0 QR</span>
-      </div>
-
-      <div class="clock-box">
-        <div id="clockTime" class="clock-time">--:--:--</div>
-        <div id="clockDate" class="clock-date">Sincronizando...</div>
-      </div>
-
-      <div class="kpis">
-        <div class="kpi">
-          <div id="kpiIn" class="kpi-val" style="color:#38bdf8;">0</div>
-          <div class="kpi-lbl">INGRESOS</div>
-        </div>
-        <div class="kpi">
-          <div id="kpiOut" class="kpi-val" style="color:#c084fc;">0</div>
-          <div class="kpi-lbl">SALIDAS</div>
-        </div>
-        <div class="kpi">
-          <div id="kpiInside" class="kpi-val" style="color:#34d399;">0</div>
-          <div class="kpi-lbl">EN CENTRO</div>
-        </div>
-      </div>
-
+    <!-- TARJETA DE ESTADO FLOTANTE INFERIOR -->
+    <footer class="bottom-overlay">
       <div id="statusCard" class="status-card">
         <div id="stTag" class="st-tag">ESPERANDO MARCA</div>
         <div id="stTitle" class="st-title">Listo para escanear</div>
         <div id="stSub" class="st-sub">Reconocimiento facial de alta coincidencia o Carnet QR</div>
       </div>
+      <div id="tapHint" class="tap-hint">Toque la pantalla para controles, DNI manual o historial</div>
+    </footer>
 
-      <form class="manual-row" onsubmit="registrarManual(event)">
-        <input id="inpManual" type="text" inputmode="numeric" autocomplete="off" placeholder="DNI manual (sin guiones)..." />
-        <button type="submit">Marcar</button>
-      </form>
+    <!-- ERROR DE CÁMARA -->
+    <div id="camErrBox" class="cam-err-box" onclick="event.stopPropagation()">
+      <div style="font-size:17px;font-weight:800;color:#fca5a5;">No se pudo abrir la cámara</div>
+      <div id="camErrTxt" style="font-size:13px;color:#cbd5e1;max-width:380px;"></div>
+      <button type="button" class="hud-btn primary" onclick="iniciarCamara()">Reintentar cámara</button>
+    </div>
+  </section>
 
+  <!-- PANEL DESLIZABLE DE ÚLTIMAS MARCAS -->
+  <div id="panelBitacora" class="drawer-bg" onclick="cerrarBitacora(event)">
+    <div class="drawer-panel" onclick="event.stopPropagation()">
+      <div class="drawer-head">
+        <div style="font-size:15px;font-weight:900;color:#fff;">Últimas marcas de hoy</div>
+        <button type="button" class="hud-btn" onclick="cerrarBitacora()">✕ Cerrar</button>
+      </div>
       <div id="feedList" class="feed-list"></div>
-    </aside>
+    </div>
   </div>
 
+  <!-- MODAL CONFIGURACIÓN -->
   <div id="modalConfig" class="modal-bg" onclick="cerrarConfig(event)">
     <div class="modal-card" onclick="event.stopPropagation()">
       <div style="font-size:16px;font-weight:900;color:#fff;">Configuración del Kiosco</div>
@@ -497,14 +761,6 @@
       <div>
         <label for="cfgGasUrl">URL del Web App (/exec)</label>
         <input id="cfgGasUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
-      </div>
-
-      <div>
-        <label for="cfgTipo">Población del Kiosco</label>
-        <select id="cfgTipo">
-          <option value="ESTUDIANTES">👨‍🎓 Estudiantes (Matrícula anual)</option>
-          <option value="PERSONAL">👔 Personal Institucional y Docentes</option>
-        </select>
       </div>
 
       <div>
@@ -559,6 +815,7 @@
           } catch (_) {}
         }
 
+        // Búsqueda general en cualquier clave previa de localStorage
         try {
           for (var k = 0; k < localStorage.length; k++) {
             var val = localStorage.getItem(localStorage.key(k)) || "";
@@ -574,14 +831,9 @@
       try { cfgGuardada = JSON.parse(localStorage.getItem(STORAGE_KEY) || localStorage.getItem("cemg_kiosco_cfg_v66") || localStorage.getItem("cemg_kiosco_cfg_v65") || "{}"); } catch (_) {}
 
       var urlRecuperada = recuperarGasUrlGuardada();
-      var tipoUrl = String(qs.get("tipo") || "").toUpperCase();
-      var tipoResuelto = (tipoUrl === "PERSONAL")
-        ? "PERSONAL"
-        : (tipoUrl ? "ESTUDIANTES" : ((qs.has("anio") && !qs.has("tipo")) ? "ESTUDIANTES" : (String(cfgGuardada.tipo || "").toUpperCase() === "PERSONAL" ? "PERSONAL" : "ESTUDIANTES")));
 
       var cfg = {
         gasUrl: urlRecuperada || "",
-        tipo: tipoResuelto,
         modo: String(qs.get("modo") || cfgGuardada.modo || "AUTO").toUpperCase(),
         umbral: parseFloat(cfgGuardada.umbral || "0.50"),
         facingMode: String(cfgGuardada.facingMode || "user"),
@@ -644,32 +896,11 @@
       }
       if (cfg.gasUrl) guardarCfgLocal();
 
-      function actualizarUiTipo() {
-        var esPer = cfg.tipo === "PERSONAL";
-        var pill = $("pillTipo");
-        if (pill) {
-          pill.textContent = esPer ? "👔 Personal y Docentes" : "👨‍🎓 Estudiantes";
-          pill.className = "pill" + (esPer ? " personal" : "");
-        }
-        var sub = $("subInfo");
-        if (sub) {
-          sub.textContent = esPer
-            ? "Personal Institucional · Tablet Kiosco"
-            : ("Año " + (cfg.anio || "--") + " · Tablet Kiosco");
-        }
-        var inp = $("inpManual");
-        if (inp) {
-          inp.inputMode = esPer ? "text" : "numeric";
-          inp.placeholder = esPer ? "DNI o ID (ej. DOC-01)..." : "DNI manual (sin guiones)...";
-        }
-      }
-
       function actualizarDiag() {
         var bar = $("diagBar");
         if (!bar) return;
         bar.textContent =
-          "v6.8 | Tipo:" + cfg.tipo +
-          " | Cám:" + estado.camInfo +
+          "v6.8 | Cám:" + estado.camInfo +
           " | IA(" + estado.iaDetector + "/" + estado.iaBackend + "):" + (estado.iaLista ? "OK" : "cargando") +
           " | Rostros:" + estado.rostrosListos +
           " | ÚltRostro:" + estado.lastFaceInfo +
@@ -677,19 +908,26 @@
           " | Err:" + estado.lastErr;
       }
 
-      /* ====== HUD LIMPIO (SOLO AL TOCAR LA PANTALLA) ====== */
+      /* ====== HUD LIMPIO (SOLO AL TOCAR LA PANTALLA DE CÁMARA) ====== */
       window.resetHudTimer = function () {
         if (estado.hudTimer) clearTimeout(estado.hudTimer);
         estado.hudTimer = setTimeout(function () {
-          if (!$("modalConfig").classList.contains("open")) {
+          var ocupado =
+            $("modalConfig").classList.contains("open") ||
+            $("panelBitacora").classList.contains("open") ||
+            document.activeElement === $("inpManual");
+          if (!ocupado) {
             $("stageCam").classList.remove("hud-visible");
           }
-        }, 6000);
+        }, 6500);
       };
 
       window.toggleCamHud = function () {
         var stage = $("stageCam");
         if (stage.classList.contains("hud-visible")) {
+          if (document.activeElement === $("inpManual")) {
+            $("inpManual").blur();
+          }
           stage.classList.remove("hud-visible");
           if (estado.hudTimer) clearTimeout(estado.hudTimer);
         } else {
@@ -698,13 +936,29 @@
         }
       };
 
+      window.abrirBitacora = function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        if (estado.hudTimer) clearTimeout(estado.hudTimer);
+        $("panelBitacora").classList.add("open");
+      };
+
+      window.cerrarBitacora = function (e) {
+        if (e && e.target !== $("panelBitacora")) return;
+        $("panelBitacora").classList.remove("open");
+        window.resetHudTimer();
+      };
+
       window.toggleFullscreen = function (e) {
         if (e && e.stopPropagation) e.stopPropagation();
         try {
-          if (!document.fullscreenElement) {
-            document.documentElement.requestFullscreen().catch(function () {});
+          var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+          if (!fsEl) {
+            var root = document.documentElement;
+            if (root.requestFullscreen) root.requestFullscreen().catch(function () {});
+            else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
           } else {
-            document.exitFullscreen().catch(function () {});
+            if (document.exitFullscreen) document.exitFullscreen().catch(function () {});
+            else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
           }
         } catch (_) {}
       };
@@ -765,8 +1019,7 @@
           var params = new URLSearchParams();
           params.set("api", "kiosco");
           params.set("op", op);
-          params.set("tipo", cfg.tipo || "ESTUDIANTES");
-          if (cfg.anio && cfg.tipo !== "PERSONAL") params.set("anio", cfg.anio);
+          if (cfg.anio) params.set("anio", cfg.anio);
           if (extraParams) {
             Object.keys(extraParams).forEach(function (k) {
               if (extraParams[k] !== undefined && extraParams[k] !== null) {
@@ -823,10 +1076,10 @@
         $("kpiOut").textContent = String(sal);
         $("kpiInside").textContent = String(enc);
 
-        if (res.anio && cfg.tipo !== "PERSONAL") {
+        if (res.anio) {
           cfg.anio = String(res.anio);
+          $("subInfo").textContent = "Año " + res.anio + " · Tablet Kiosco";
         }
-        actualizarUiTipo();
 
         var lista = Array.isArray(res.bitacoraHoy) ? res.bitacoraHoy : (Array.isArray(res.bitacora) ? res.bitacora : null);
         if (!lista) return;
@@ -843,10 +1096,8 @@
           var tipoTxt = tieneSalida ? "SALIDA" : (est.indexOf("SAL") !== -1 ? "SALIDA" : "INGRESO");
           var badgeCls = tipoTxt === "SALIDA" ? "out" : (est === "TARDANZA" ? "late" : "in");
           var horaShow = tieneSalida ? it.salida : (it.ingreso || it.hora || "--:--");
-          var info1 = cfg.tipo === "PERSONAL"
-            ? [it.cargo || "", it.categoria || ""].filter(Boolean).join(" · ")
-            : [it.grado || it.curso || "", it.seccion || ""].filter(Boolean).join(" ");
-          var subTxt = [info1, it.metodo || ""].filter(Boolean).join(" · ");
+          var gradoSec = [it.grado || it.curso || "", it.seccion || ""].filter(Boolean).join(" ");
+          var subTxt = [gradoSec, it.metodo || ""].filter(Boolean).join(" · ");
 
           return (
             '<div class="feed-item">' +
@@ -863,48 +1114,31 @@
         }).join("");
       }
 
-      function normalizarClaveLocal(raw) {
-        var s = String(raw || "").trim().toUpperCase();
-        if (!s) return "";
-        if (/[A-Z]/.test(s)) return s;
-        return s.replace(/[^0-9]/g, "");
+      function registrarDniEnMapa(dniRaw, alum) {
+        var d = String(dniRaw || "").replace(/[^0-9]/g, "");
+        if (!d) return;
+        estado.basePorDni[d] = alum;
+        if (d.length < 13) estado.basePorDni[d.padStart(13, "0")] = alum;
+        var sinCero = d.replace(/^0+/, "");
+        if (sinCero) estado.basePorDni[sinCero] = alum;
       }
 
-      function registrarDniEnMapa(claveRaw, reg) {
-        var rawUp = String(claveRaw || "").trim().toUpperCase();
-        if (!rawUp) return;
-        estado.basePorDni[rawUp] = reg;
-        var soloDig = rawUp.replace(/[^0-9]/g, "");
-        if (soloDig && !/[A-Z]/.test(rawUp)) {
-          estado.basePorDni[soloDig] = reg;
-          if (soloDig.length < 13) estado.basePorDni[soloDig.padStart(13, "0")] = reg;
-          var sinCero = soloDig.replace(/^0+/, "");
-          if (sinCero) estado.basePorDni[sinCero] = reg;
-        }
+      function buscarAlumnoLocal(dniRaw) {
+        var d = String(dniRaw || "").replace(/[^0-9]/g, "");
+        if (!d) return null;
+        return estado.basePorDni[d] || estado.basePorDni[d.padStart(13, "0")] || estado.basePorDni[d.replace(/^0+/, "")] || null;
       }
 
-      function buscarRegistroLocal(claveRaw) {
-        var norm = normalizarClaveLocal(claveRaw);
-        if (!norm) return null;
-        if (estado.basePorDni[norm]) return estado.basePorDni[norm];
-        if (!/[A-Z]/.test(norm)) {
-          return estado.basePorDni[norm.padStart(13, "0")] || estado.basePorDni[norm.replace(/^0+/, "")] || null;
-        }
-        return null;
-      }
-
-      function reconstruirMatcher(registros) {
-        estado.alumnos = Array.isArray(registros) ? registros : [];
+      function reconstruirMatcher(alumnos) {
+        estado.alumnos = Array.isArray(alumnos) ? alumnos : [];
         estado.basePorDni = {};
         var descriptors = [];
         var pend = 0, sinR = 0;
 
         estado.alumnos.forEach(function (a) {
-          var clavePrincipal = normalizarClaveLocal(a.dni || a.identidad || a.idPersonal || a.id || "");
-          if (!clavePrincipal) return;
-          registrarDniEnMapa(clavePrincipal, a);
-          if (a.idPersonal) registrarDniEnMapa(a.idPersonal, a);
-          if (a.identidad) registrarDniEnMapa(a.identidad, a);
+          var dni = String(a.dni || a.identidad || "").replace(/[^0-9]/g, "");
+          if (!dni) return;
+          registrarDniEnMapa(dni, a);
 
           if (a.sinRostro) sinR++;
           else if (a.tf && !a.tv) pend++;
@@ -912,7 +1146,7 @@
           var vec = a.vec || a.d || a.vector;
           if (Array.isArray(vec) && vec.length === 128 && typeof faceapi !== "undefined") {
             try {
-              descriptors.push(new faceapi.LabeledFaceDescriptors(clavePrincipal, [new Float32Array(vec)]));
+              descriptors.push(new faceapi.LabeledFaceDescriptors(dni, [new Float32Array(vec)]));
             } catch (_) {}
           }
         });
@@ -937,13 +1171,12 @@
         try {
           var res = await llamarGas("base");
           if (!res || res.ok === false) throw new Error((res && res.message) || "Error cargando base");
-          reconstruirMatcher(res.alumnos || res.personal || []);
+          reconstruirMatcher(res.alumnos || []);
           aplicarResumenYBitacora(res);
           estado.lastErr = "ninguno";
         } catch (err) {
           estado.lastErr = err.message || String(err);
-          var lbl = cfg.tipo === "PERSONAL" ? "No sincronizó personal" : "No sincronizó alumnos";
-          mostrarTarjeta("err", "ERROR DE BASE", lbl, estado.lastErr, "");
+          mostrarTarjeta("err", "ERROR DE BASE", "No sincronizó alumnos", estado.lastErr, "");
         }
         actualizarDiag();
       }
@@ -981,27 +1214,25 @@
 
       function primerNombre(nombreCompleto) {
         var p = String(nombreCompleto || "").trim().split(/\s+/);
-        return p[0] || (cfg.tipo === "PERSONAL" ? "Colaborador" : "Estudiante");
+        return p[0] || "Estudiante";
       }
 
       async function ejecutarRegistro(dniRaw, metodo) {
-        var clave = normalizarClaveLocal(dniRaw);
-        if (!clave || estado.registrando) return;
+        var dni = String(dniRaw || "").replace(/[^0-9]/g, "");
+        if (!dni || estado.registrando) return;
 
         var ahora = Date.now();
-        var prevTs = estado.recientePorDni[clave] || 0;
+        var prevTs = estado.recientePorDni[dni] || 0;
         if (ahora - prevTs < 3200) return;
 
-        estado.recientePorDni[clave] = ahora;
+        estado.recientePorDni[dni] = ahora;
         estado.registrando = true;
         if (estado.regWatchdog) clearTimeout(estado.regWatchdog);
         estado.regWatchdog = setTimeout(function () { estado.registrando = false; }, 16000);
 
-        var regLocal = buscarRegistroLocal(clave);
-        var nombreRef = regLocal ? (regLocal.nombre || clave) : clave;
-        var dniEnviar = (regLocal && (regLocal.dni || regLocal.identidad || regLocal.idPersonal))
-          ? (regLocal.dni || regLocal.identidad || regLocal.idPersonal)
-          : clave;
+        var alum = buscarAlumnoLocal(dni);
+        var nombreRef = alum ? (alum.nombre || dni) : dni;
+        var dniEnviar = (alum && alum.dni) ? alum.dni : dni;
 
         mostrarTarjeta("", "PROCESANDO (" + metodo + ")", nombreRef, "Registrando asistencia...", "");
 
@@ -1020,9 +1251,7 @@
             var mov = String(res.movimiento || res.estado || "").toUpperCase();
             var nombreReal = res.nombre || nombreRef;
             var pNom = primerNombre(nombreReal);
-            var cursoTxt = cfg.tipo === "PERSONAL"
-              ? [res.cargo || (regLocal && regLocal.cargo) || "", res.categoria || (regLocal && regLocal.categoria) || ""].filter(Boolean).join(" · ")
-              : [res.grado || (regLocal && regLocal.grado) || "", res.seccion || (regLocal && regLocal.seccion) || ""].filter(Boolean).join(" ");
+            var cursoTxt = [res.grado || (alum && alum.grado) || "", res.seccion || (alum && alum.seccion) || ""].filter(Boolean).join(" ");
             var horaTxt = res.hora || "";
             var subInfo = [cursoTxt, horaTxt, metodo].filter(Boolean).join(" · ");
 
@@ -1057,21 +1286,17 @@
       window.registrarManual = function (e) {
         if (e && e.preventDefault) e.preventDefault();
         var inp = $("inpManual");
-        var clave = normalizarClaveLocal(inp.value);
-        var minLen = cfg.tipo === "PERSONAL" ? 4 : 8;
-        if (clave.length < minLen) {
-          mostrarTarjeta(
-            "warn",
-            "IDENTIFICACIÓN INVÁLIDA",
-            cfg.tipo === "PERSONAL" ? "Ingrese DNI o ID personal" : "Ingrese el DNI completo",
-            cfg.tipo === "PERSONAL" ? "Ej. 0801198501234 o DOC-01" : "Mínimo 8 dígitos sin guiones",
-            ""
-          );
+        var dni = String(inp.value || "").replace(/[^0-9]/g, "");
+        if (dni.length < 8) {
+          mostrarTarjeta("warn", "DNI INVÁLIDO", "Ingrese el DNI completo", "Mínimo 8 dígitos sin guiones", "");
           return;
         }
         inp.value = "";
-        delete estado.recientePorDni[clave];
-        ejecutarRegistro(clave, "MANUAL");
+        inp.blur();
+        $("stageCam").classList.remove("hud-visible");
+        if (estado.hudTimer) clearTimeout(estado.hudTimer);
+        delete estado.recientePorDni[dni];
+        ejecutarRegistro(dni, "MANUAL");
       };
 
       /* ====== LECTURA QR (FULL + ZOOM + NITIDEZ + ESPEJO + ZXING) ====== */
@@ -1080,19 +1305,11 @@
         if (!t) return "";
         try { t = decodeURIComponent(t); } catch (_) {}
 
-        var mParam = t.match(/[?&](?:dni|identidad|id)=([A-Za-z0-9\-]{4,24})/i);
-        if (mParam && mParam[1]) {
-          var val = mParam[1].trim().toUpperCase();
-          if (/^[0-9\-]+$/.test(val)) return val.replace(/[^0-9]/g, "");
-          if (cfg.tipo === "PERSONAL") return val;
-        }
+        var mParam = t.match(/[?&](?:dni|identidad|id)=([0-9\-]{8,20})/i);
+        if (mParam && mParam[1]) return mParam[1].replace(/[^0-9]/g, "");
 
         var m13 = t.match(/(?:^|[^0-9])(\d{13})(?:[^0-9]|$)/);
         if (m13 && m13[1]) return m13[1];
-
-        if (cfg.tipo === "PERSONAL" && /^(DOC|PER)-[0-9A-Za-z]+$/i.test(t)) {
-          return t.toUpperCase();
-        }
 
         var soloDig = t.replace(/[^0-9]/g, "");
         if (soloDig.length >= 8 && soloDig.length <= 15) return soloDig;
@@ -1121,6 +1338,7 @@
         actualizarDiag();
       }
 
+      // Filtro de nitidez 3x3 + contraste adaptativo para códigos QR pequeños o levemente desenfocados
       function enfocarYContrastar(srcData, dstData, w, h) {
         var s = srcData.data;
         var d = dstData.data;
@@ -1180,6 +1398,7 @@
         estado.qrTick = (estado.qrTick + 1) % 3;
 
         try {
+          // 1) Native BarcodeDetector directo sobre el video completo
           if (estado.bdDetector) {
             try {
               var hits = await estado.bdDetector.detect(video);
@@ -1187,6 +1406,7 @@
             } catch (_) {}
           }
 
+          // 2) Full frame nativo (hasta 1280px) con jsQR -> detecta QR en cualquier posición
           if (!texto) {
             var fw = Math.min(vw, 1280);
             var fh = Math.round(vh * (fw / vw));
@@ -1199,6 +1419,7 @@
             texto = decodificarJsQr(fullImg);
           }
 
+          // 3) Zoom central suave (65% en tick 0, 42% en tick 1) + nitidez 3x3
           if (!texto && (estado.qrTick === 0 || estado.qrTick === 1)) {
             var factor = estado.qrTick === 0 ? 0.65 : 0.42;
             var side = Math.round(Math.min(vw, vh) * factor);
@@ -1232,6 +1453,7 @@
             }
           }
 
+          // 4) Respaldo espejo horizontal completo (tick 2)
           if (!texto && estado.qrTick === 2) {
             var mw = Math.min(vw, 900);
             var mh = Math.round(vh * (mw / vw));
@@ -1271,7 +1493,7 @@
         setTimeout(bucleQr, 120);
       }
 
-      /* ====== RECONOCIMIENTO FACIAL ====== */
+      /* ====== RECONOCIMIENTO FACIAL (SsdMobilenetv1 = MISMO MODELO QUE INDEXADO) ====== */
       async function cargarModelosIA() {
         if (typeof faceapi === "undefined") {
           estado.lastErr = "faceapi no cargó";
@@ -1434,6 +1656,10 @@
           estado.stream = stream;
           var video = $("camVideo");
           video.srcObject = stream;
+          video.onloadedmetadata = function () {
+            estado.camInfo = (video.videoWidth || "?") + "x" + (video.videoHeight || "?");
+            actualizarDiag();
+          };
           aplicarEspejoVideo();
           await video.play();
 
@@ -1462,7 +1688,6 @@
 
       window.abrirConfig = function () {
         $("cfgGasUrl").value = cfg.gasUrl;
-        $("cfgTipo").value = cfg.tipo;
         $("cfgModo").value = cfg.modo;
         $("cfgUmbral").value = String(cfg.umbral);
         $("cfgEspejo").value = cfg.espejo ? "1" : "0";
@@ -1472,32 +1697,32 @@
       window.cerrarConfig = function (e) {
         if (e && e.target !== $("modalConfig")) return;
         $("modalConfig").classList.remove("open");
+        window.resetHudTimer();
       };
 
       window.guardarConfig = function () {
         cfg.gasUrl = String($("cfgGasUrl").value || "").trim();
-        cfg.tipo = String($("cfgTipo").value || "ESTUDIANTES").toUpperCase() === "PERSONAL" ? "PERSONAL" : "ESTUDIANTES";
         cfg.modo = String($("cfgModo").value || "AUTO").toUpperCase();
         var u = parseFloat($("cfgUmbral").value);
         if (!isNaN(u) && u >= 0.35 && u <= 0.62) cfg.umbral = u;
         cfg.espejo = $("cfgEspejo").value === "1";
         guardarCfgLocal();
         $("pillModo").textContent = "Modo: " + cfg.modo;
-        actualizarUiTipo();
         aplicarEspejoVideo();
         reconstruirMatcher(estado.alumnos);
         $("modalConfig").classList.remove("open");
+        window.resetHudTimer();
         cargarBase();
       };
 
       window.recargarBaseAhora = function () {
         cargarBase();
         $("modalConfig").classList.remove("open");
+        window.resetHudTimer();
       };
 
       $("pillModo").textContent = "Modo: " + cfg.modo;
       $("btnVoz").textContent = cfg.voz ? "🔊 Voz ON" : "🔇 Voz OFF";
-      actualizarUiTipo();
 
       window.iniciarCamara().then(function () {
         inicializarMotoresQr();
