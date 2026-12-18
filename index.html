@@ -5,23 +5,48 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cámara Carnet - CEMG Juan Lindo</title>
     <style>
-        body {
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
             background-color: #020617;
             color: #ffffff;
-            font-family: system-ui, sans-serif;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+
+        body {
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
             min-height: 100vh;
-            margin: 0;
             padding: 10px;
+        }
+
+        .titulo-cam {
+            margin: 0 0 5px 0;
+            color: #fef08a;
+            font-size: 1.4rem;
+            text-align: center;
+        }
+
+        .subtitulo-cam {
+            margin: 0 0 15px 0;
+            color: #94a3b8;
+            font-size: 0.95rem;
+            text-align: center;
         }
 
         .visor-container {
             position: relative;
-            width: 520px;
-            height: 680px;
+            width: min(520px, 94vw);
+            aspect-ratio: 3 / 4;
+            max-height: 78vh;
             border-radius: 20px;
             overflow: hidden;
             border: 4px solid #f59e0b;
@@ -34,40 +59,35 @@
             height: 100%;
             object-fit: cover;
             transform: scaleX(-1);
+            display: block;
         }
 
         .guia-carnet {
             position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
+            inset: 0;
             pointer-events: none;
             border: 2px dashed rgba(254, 240, 138, 0.3);
             border-radius: 16px;
         }
 
-        /* Óvalo ajustado: subido ligeramente para que abarque toda la cabeza con holgura */
-        /* Óvalo ajustado: fijo arriba y modulable desde abajo */
         .oval-rostro {
             position: absolute;
-            top: 3%;       /* Mantiene la parte superior fija donde la necesitas */
+            top: 6%;
             left: 50%;
             transform: translateX(-50%);
-            width: 343px;  
-            height: 480px; /* <--- AJUSTA ESTE VALOR: si lo bajas (ej. 350px) se acorta por abajo; si lo subes (ej. 400px) se alarga hacia abajo */
+            width: 64%;
+            height: 68%;
             border: 2px dashed rgba(52, 211, 153, 0.95);
             border-radius: 50%;
         }
 
-        /* Línea de hombros bajada para ubicar correctamente cuello y hombros */
         .silueta-hombros {
             position: absolute;
             bottom: 2%;
             left: 50%;
             transform: translateX(-50%);
-            width: 440px;
-            height: 160px;
+            width: 84%;
+            height: 24%;
             border-top: 2px dashed rgba(52, 211, 153, 0.95);
             border-radius: 50% 50% 0 0;
         }
@@ -90,44 +110,90 @@
             background: #fbbf24;
             transform: scale(1.03);
         }
+
+        /* Modo embebido dentro del modal de matricula.html */
+        html.modo-embed,
+        html.modo-embed body {
+            width: 100%;
+            height: 100%;
+            min-height: 100%;
+            padding: 0;
+            overflow: hidden;
+            background: #020617;
+        }
+
+        html.modo-embed .titulo-cam,
+        html.modo-embed .subtitulo-cam,
+        html.modo-embed .btn-captura {
+            display: none !important;
+        }
+
+        html.modo-embed .visor-container {
+            width: 100%;
+            height: 100%;
+            max-width: none;
+            max-height: none;
+            aspect-ratio: auto;
+            border: none;
+            border-radius: 0;
+            box-shadow: none;
+        }
+
+        html.modo-embed .guia-carnet {
+            border: none;
+            border-radius: 0;
+        }
     </style>
 </head>
 <body>
 
-    <h2 style="margin: 0 0 5px 0; color: #fef08a; font-size: 1.4rem;">📷 Encuadre Carnet Oficial</h2>
-    <p style="margin: 0 0 15px 0; color: #94a3b8; font-size: 0.95rem;">Alinee la cabeza dentro del óvalo y los hombros en la base</p>
+    <h2 class="titulo-cam">📷 Encuadre Carnet Oficial</h2>
+    <p class="subtitulo-cam">Alinee la cabeza dentro del óvalo y los hombros en la base</p>
 
     <div class="visor-container">
-        <video id="videoWebcam" autoplay playsinline></video>
+        <video id="videoWebcam" autoplay playsinline muted></video>
         <div class="guia-carnet">
             <div class="oval-rostro"></div>
             <div class="silueta-hombros"></div>
         </div>
     </div>
 
-    <button class="btn-captura" onclick="capturarFoto()">📸 Tomar Fotografía</button>
+    <button type="button" class="btn-captura" onclick="capturarFoto()">📸 Tomar Fotografía</button>
 
     <script>
-        const video = document.getElementById('videoWebcam');
+        const params = new URLSearchParams(window.location.search);
+        const esEmbed = params.get("embed") === "1" || params.get("compact") === "1";
+        const nonceRecibido = params.get("nonce") || "";
+        const originSolicitante = params.get("origin") || "*";
 
-        navigator.mediaDevices.getUserMedia({ 
-            video: { 
+        if (esEmbed) {
+            document.documentElement.classList.add("modo-embed");
+        }
+
+        const video = document.getElementById("videoWebcam");
+
+        navigator.mediaDevices.getUserMedia({
+            video: {
                 width: { ideal: 1280 },
                 height: { ideal: 720 },
                 facingMode: "user"
-            }, 
-            audio: false 
-        }).then(stream => {
+            },
+            audio: false
+        }).then(function(stream) {
             video.srcObject = stream;
-        }).catch(err => {
-            alert("No se pudo acceder a la cámara.");
+        }).catch(function() {
+            if (!esEmbed) {
+                alert("No se pudo acceder a la cámara.");
+            }
         });
 
         function capturarFoto() {
-            const canvas = document.createElement('canvas');
+            if (!video || video.readyState < 2) return;
+
+            const canvas = document.createElement("canvas");
             canvas.width = 480;
             canvas.height = 640;
-            const ctx = canvas.getContext('2d');
+            const ctx = canvas.getContext("2d");
 
             ctx.translate(canvas.width, 0);
             ctx.scale(-1, 1);
@@ -150,13 +216,38 @@
 
             ctx.drawImage(video, sx, sy, sWidth, sHeight, 0, 0, canvas.width, canvas.height);
 
-            const fotoBase64 = canvas.toDataURL('image/jpeg', 0.95);
+            const fotoBase64 = canvas.toDataURL("image/jpeg", 0.95);
+            const payload = {
+                tipo: "CEMG_FOTO_BIOMETRICA",
+                nonce: nonceRecibido,
+                foto: fotoBase64,
+                yaReal3x4: true
+            };
 
-            if (window.opener) {
+            if (window.parent && window.parent !== window) {
+                const destino = /^https?:\/\//i.test(originSolicitante) ? originSolicitante : "*";
+                try {
+                    window.parent.postMessage(payload, destino);
+                } catch (e) {
+                    window.parent.postMessage(payload, "*");
+                }
+            }
+
+            if (window.opener && !window.opener.closed) {
                 window.opener.postMessage(fotoBase64, "*");
-                window.close();
+                if (!esEmbed) {
+                    window.close();
+                }
             }
         }
+
+        window.addEventListener("message", function(ev) {
+            if (!ev || !ev.data) return;
+            if (ev.data.tipo === "CEMG_SOLICITAR_CAPTURA") {
+                if (ev.data.nonce && nonceRecibido && ev.data.nonce !== nonceRecibido) return;
+                capturarFoto();
+            }
+        }, false);
     </script>
 </body>
 </html>
