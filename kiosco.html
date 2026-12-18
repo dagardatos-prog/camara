@@ -3,1737 +3,471 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#020617" />
+  <meta name="theme-color" content="#000000" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Kiosco Biométrico · C.E.M.G. Juan Lindo</title>
+  <title>Kiosco · C.E.M.G. Juan Lindo</title>
   <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
-  <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
   <style>
-    :root {
-      --bg: #020617;
-      --panel: rgba(9, 15, 32, 0.94);
-      --card: rgba(15, 23, 42, 0.72);
-      --border: rgba(148, 163, 184, 0.28);
-      --text: #f8fafc;
-      --muted: #cbd5e1;
-      --blue: #38bdf8;
-      --green: #22c55e;
-      --amber: #f59e0b;
-      --red: #ef4444;
-    }
-
     * { box-sizing: border-box; margin: 0; padding: 0; }
-
     html, body {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      width: 100vw;
-      height: 100%;
-      height: 100vh;
-      height: 100dvh;
-      margin: 0;
-      padding: 0;
-      overflow: hidden;
-      background: #000;
-      color: var(--text);
+      position: fixed; inset: 0; width: 100vw; height: 100dvh;
+      overflow: hidden; background: #000; color: #fff;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      user-select: none;
-      -webkit-user-select: none;
-      overscroll-behavior: none;
-      touch-action: manipulation;
+      user-select: none; -webkit-user-select: none; touch-action: manipulation;
     }
+    #stage { position: fixed; inset: 0; width: 100vw; height: 100dvh; overflow: hidden; cursor: pointer; }
+    #v { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
+    #v.flip { transform: scaleX(-1); }
 
-    /* CÁMARA AL 100% DE LA PANTALLA DEL DISPOSITIVO */
-    .cam-stage {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      width: 100vw;
-      height: 100%;
-      height: 100vh;
-      height: 100dvh;
-      margin: 0;
-      padding: 0;
-      overflow: hidden;
-      background: var(--bg);
-      cursor: pointer;
+    .oval-wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 4; padding: 64px 16px 96px; }
+    #oval {
+      height: 100%; max-height: min(62dvh, 560px); max-width: 78vw; aspect-ratio: 3/4;
+      border-radius: 50%; border: 3px dashed rgba(250, 204, 21, 0.85); transition: 0.18s;
     }
+    #oval.track { border-color: #38bdf8; box-shadow: 0 0 22px rgba(56, 189, 248, 0.45); }
+    #oval.ok    { border: 4px solid #22c55e; box-shadow: 0 0 32px rgba(34, 197, 94, 0.7); }
+    #oval.warn  { border: 4px solid #f59e0b; box-shadow: 0 0 32px rgba(245, 158, 11, 0.7); }
+    #oval.err   { border: 4px solid #ef4444; box-shadow: 0 0 32px rgba(239, 68, 68, 0.7); }
 
-    #camVideo {
-      position: absolute;
-      inset: 0;
-      display: block;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: center;
-      background: #000;
-      z-index: 1;
+    #top {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 8; pointer-events: none;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+      padding: max(10px, env(safe-area-inset-top)) 14px 14px;
+      background: linear-gradient(180deg, rgba(0,0,0,0.72), transparent);
+      font-size: 12px; font-weight: 700; text-shadow: 0 1px 4px #000;
     }
-
-    #camVideo.mirrored {
-      transform: scaleX(-1);
-    }
-
-    .oval-wrap {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      pointer-events: none;
-      z-index: 4;
-      padding: 72px 16px 104px;
-    }
-
-    .oval-guide {
-      height: 100%;
-      max-height: min(62dvh, 560px);
-      max-width: 78vw;
-      aspect-ratio: 3 / 4;
-      border-radius: 50%;
-      border: 2.5px dashed rgba(250, 204, 21, 0.85);
-      transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
-    }
-
-    .oval-guide.track {
-      border-color: rgba(56, 189, 248, 0.95);
-      box-shadow: 0 0 22px rgba(56, 189, 248, 0.4);
-    }
-
-    .oval-guide.ok {
-      border: 4px solid var(--green);
-      box-shadow: 0 0 32px rgba(34, 197, 94, 0.65);
-      transform: scale(1.02);
-    }
-
-    .oval-guide.warn {
-      border: 4px solid var(--amber);
-      box-shadow: 0 0 32px rgba(245, 158, 11, 0.65);
-    }
-
-    .oval-guide.err {
-      border: 4px solid var(--red);
-      box-shadow: 0 0 32px rgba(239, 68, 68, 0.65);
-    }
-
-    /* BARRA SUPERIOR FLOTANTE Y COMPACTA */
-    .top-overlay {
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      z-index: 8;
-      pointer-events: none;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 14px max(14px, env(safe-area-inset-left));
-      background: linear-gradient(180deg, rgba(2, 6, 23, 0.78) 0%, rgba(2, 6, 23, 0.36) 70%, transparent 100%);
-      flex-wrap: wrap;
-    }
-
-    .brand-box {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      min-width: 0;
-    }
-
-    .brand-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .school-title {
-      font-size: 14px;
-      font-weight: 900;
-      letter-spacing: 0.3px;
-      color: #fff;
-      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
-    }
-
-    .school-sub {
-      font-size: 11px;
-      color: #cbd5e1;
-      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
-    }
-
-    .badge-base {
-      font-size: 11px;
-      font-weight: 700;
-      padding: 2px 9px;
-      border-radius: 999px;
-      background: rgba(15, 23, 42, 0.78);
-      border: 1px solid var(--border);
-      color: #e2e8f0;
-      white-space: nowrap;
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
-    }
-
-    .top-metrics {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-    }
-
-    .kpis-inline {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .kpi-mini {
-      background: rgba(15, 23, 42, 0.72);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 4px 9px;
-      text-align: center;
-      min-width: 56px;
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
-    }
-
-    .kpi-val {
-      font-size: 15px;
-      font-weight: 900;
-      line-height: 1.05;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .kpi-lbl {
-      font-size: 9px;
-      font-weight: 800;
-      color: #cbd5e1;
-      letter-spacing: 0.35px;
-      margin-top: 1px;
-    }
-
-    .clock-box {
-      text-align: right;
-      padding-left: 4px;
-    }
-
-    .clock-time {
-      font-size: 22px;
-      font-weight: 900;
-      color: var(--blue);
-      letter-spacing: 0.6px;
-      line-height: 1;
-      font-variant-numeric: tabular-nums;
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
-    }
-
-    .clock-date {
-      font-size: 10px;
-      color: #e2e8f0;
-      margin-top: 2px;
-      text-transform: capitalize;
-      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
-    }
-
-    /* TARJETA DE ESTADO FLOTANTE EN LA PARTE INFERIOR */
-    .bottom-overlay {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      z-index: 9;
-      pointer-events: none;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-      padding: 16px max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-      background: linear-gradient(0deg, rgba(2, 6, 23, 0.82) 0%, rgba(2, 6, 23, 0.36) 72%, transparent 100%);
-    }
-
-    .status-card {
-      width: 100%;
-      max-width: 560px;
-      background: rgba(15, 23, 42, 0.78);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 10px 14px;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      gap: 2px;
-      text-align: center;
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      transition: border-color 0.18s ease, background 0.18s ease;
-    }
-
-    .status-card.ok {
-      border-color: rgba(34, 197, 94, 0.9);
-      background: rgba(20, 83, 45, 0.82);
-    }
-
-    .status-card.warn {
-      border-color: rgba(245, 158, 11, 0.92);
-      background: rgba(120, 53, 15, 0.82);
-    }
-
-    .status-card.err {
-      border-color: rgba(239, 68, 68, 0.92);
-      background: rgba(127, 29, 29, 0.82);
-    }
-
-    .st-tag {
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: 0.6px;
-      text-transform: uppercase;
-      color: #cbd5e1;
-    }
-
-    .st-title {
-      font-size: 17px;
-      font-weight: 900;
-      color: #fff;
-      line-height: 1.18;
-    }
-
-    .st-sub {
-      font-size: 12px;
-      color: #e2e8f0;
-    }
-
-    .tap-hint {
-      font-size: 10px;
-      color: rgba(226, 232, 240, 0.72);
-      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
-      transition: opacity 0.2s ease;
-    }
-
-    .cam-stage.hud-visible .tap-hint {
-      opacity: 0;
-    }
-
-    /* HUD DE CONTROLES: SOLO APARECE AL TOCAR LA PANTALLA */
-    .cam-hud {
-      position: fixed;
-      inset: 0;
-      z-index: 15;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.22s ease;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      padding: calc(max(10px, env(safe-area-inset-top)) + 64px) max(12px, env(safe-area-inset-right)) calc(max(10px, env(safe-area-inset-bottom)) + 102px) max(12px, env(safe-area-inset-left));
-      background: rgba(2, 6, 23, 0.28);
-    }
-
-    .cam-stage.hud-visible .cam-hud {
-      opacity: 1;
-      pointer-events: none;
-    }
-
-    .cam-stage.hud-visible .hud-top-bar,
-    .cam-stage.hud-visible .hud-bottom-bar {
-      pointer-events: auto;
-    }
-
-    .hud-top-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .hud-pills {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
     .pill {
-      background: rgba(15, 23, 42, 0.9);
-      border: 1px solid var(--border);
-      color: #f1f5f9;
-      padding: 6px 11px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      background: rgba(15, 23, 42, 0.76); border: 1px solid rgba(255,255,255,0.22);
+      padding: 4px 10px; border-radius: 999px; font-variant-numeric: tabular-nums;
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
     }
 
-    .hud-actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
+    #hud {
+      position: fixed; inset: 0; z-index: 15; opacity: 0; pointer-events: none; transition: opacity 0.2s;
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: calc(max(10px, env(safe-area-inset-top)) + 48px) 12px calc(max(10px, env(safe-area-inset-bottom)) + 96px);
+    }
+    #stage.hud #hud { opacity: 1; }
+    #stage.hud .hud-box { pointer-events: auto; }
+    .hud-box { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+    .btn {
+      height: 38px; padding: 0 13px; border-radius: 10px; cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.3); background: rgba(15, 23, 42, 0.9);
+      color: #fff; font-size: 13px; font-weight: 700;
+    }
+    .btn.pri { background: #0284c7; border-color: #38bdf8; }
+    .manual {
+      width: 100%; max-width: 420px; display: flex; gap: 6px; margin: 0 auto;
+      background: rgba(15, 23, 42, 0.9); padding: 6px; border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.22);
+    }
+    .manual input {
+      flex: 1; min-width: 0; background: #020617; border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 8px; padding: 8px 10px; color: #fff; font-size: 14px; outline: none;
     }
 
-    .hud-btn {
-      height: 38px;
-      min-width: 38px;
-      padding: 0 12px;
-      border-radius: 10px;
-      border: 1px solid rgba(148, 163, 184, 0.4);
-      background: rgba(15, 23, 42, 0.92);
-      color: #fff;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+    .bot {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 9; pointer-events: none;
+      padding: 14px 12px max(12px, env(safe-area-inset-bottom));
+      background: linear-gradient(0deg, rgba(0,0,0,0.78), transparent);
+      display: flex; justify-content: center;
     }
-
-    .hud-btn.primary {
-      background: #0284c7;
-      border-color: #38bdf8;
+    #st {
+      width: 100%; max-width: 520px; text-align: center; border-radius: 14px; padding: 10px 14px;
+      background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(255,255,255,0.22);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
     }
+    #st.ok   { background: rgba(20, 83, 45, 0.88); border-color: #22c55e; }
+    #st.warn { background: rgba(120, 53, 15, 0.88); border-color: #f59e0b; }
+    #st.err  { background: rgba(127, 29, 29, 0.88); border-color: #ef4444; }
+    #stTag { font-size: 10px; font-weight: 800; letter-spacing: 0.6px; color: #cbd5e1; text-transform: uppercase; }
+    #stNom { font-size: 18px; font-weight: 900; line-height: 1.18; }
+    #stSub { font-size: 12px; color: #e2e8f0; margin-top: 1px; }
 
-    .hud-bottom-bar {
-      width: 100%;
-      max-width: 560px;
-      margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
+    #err {
+      position: fixed; inset: 0; z-index: 40; display: none; flex-direction: column;
+      align-items: center; justify-content: center; gap: 10px; padding: 20px;
+      background: rgba(2, 6, 23, 0.94); text-align: center;
     }
+    #err.open { display: flex; }
 
-    .manual-row {
-      width: 100%;
-      display: flex;
-      gap: 6px;
-      background: rgba(15, 23, 42, 0.9);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 6px;
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+    #cfgModal {
+      position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center;
+      padding: 16px; background: rgba(0, 0, 0, 0.82);
     }
-
-    .manual-row input {
-      flex: 1;
-      min-width: 0;
-      background: #020617;
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      border-radius: 9px;
-      padding: 9px 11px;
-      color: #fff;
-      font-size: 14px;
-      outline: none;
+    #cfgModal.open { display: flex; }
+    .card {
+      width: 100%; max-width: 420px; background: #0f172a; border: 1px solid #38bdf8;
+      border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px;
     }
-
-    .manual-row input:focus {
-      border-color: var(--blue);
+    .card label { font-size: 12px; font-weight: 700; color: #cbd5e1; display: block; margin-bottom: 3px; }
+    .card input, .card select {
+      width: 100%; background: #020617; border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 9px; padding: 9px 10px; color: #fff; font-size: 13px;
     }
-
-    .manual-row button {
-      background: #0284c7;
-      border: 1px solid #38bdf8;
-      color: #fff;
-      font-weight: 800;
-      font-size: 13px;
-      padding: 0 16px;
-      border-radius: 9px;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-
-    .diag-bar {
-      width: 100%;
-      background: rgba(2, 6, 23, 0.92);
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      border-radius: 10px;
-      padding: 5px 10px;
-      font-size: 11px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      color: #cbd5e1;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      text-align: center;
-    }
-
-    /* PANEL LATERAL DESLIZABLE DE HISTORIAL (SOLO AL ABRIRLO) */
-    .drawer-bg {
-      position: fixed;
-      inset: 0;
-      z-index: 30;
-      background: rgba(2, 6, 23, 0.58);
-      display: none;
-      justify-content: flex-end;
-    }
-
-    .drawer-bg.open {
-      display: flex;
-    }
-
-    .drawer-panel {
-      width: 100%;
-      max-width: 390px;
-      height: 100%;
-      background: var(--panel);
-      border-left: 1px solid var(--border);
-      padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-    }
-
-    .drawer-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
-    }
-
-    .feed-list {
-      flex: 1;
-      min-height: 0;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      padding-right: 2px;
-      -webkit-overflow-scrolling: touch;
-    }
-
-    .feed-item {
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid rgba(148, 163, 184, 0.16);
-      border-radius: 10px;
-      padding: 8px 10px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .feed-name {
-      font-size: 13px;
-      font-weight: 800;
-      color: #f8fafc;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .feed-meta {
-      font-size: 11px;
-      color: var(--muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .feed-right {
-      text-align: right;
-      flex-shrink: 0;
-    }
-
-    .feed-badge {
-      font-size: 11px;
-      font-weight: 900;
-    }
-
-    .feed-badge.in { color: var(--green); }
-    .feed-badge.out { color: #c084fc; }
-    .feed-badge.late { color: var(--amber); }
-
-    .feed-time {
-      font-size: 10px;
-      color: var(--muted);
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* ERROR DE CÁMARA */
-    .cam-err-box {
-      position: fixed;
-      inset: 0;
-      z-index: 40;
-      display: none;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 12px;
-      padding: 24px;
-      text-align: center;
-      background: rgba(2, 6, 23, 0.94);
-    }
-
-    .cam-err-box.show { display: flex; }
-
-    /* MODAL DE CONFIGURACIÓN */
-    .modal-bg {
-      position: fixed;
-      inset: 0;
-      z-index: 50;
-      background: rgba(2, 6, 23, 0.82);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-    }
-
-    .modal-bg.open { display: flex; }
-
-    .modal-card {
-      width: 100%;
-      max-width: 460px;
-      background: #0f172a;
-      border: 1px solid rgba(56, 189, 248, 0.4);
-      border-radius: 16px;
-      padding: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .modal-card label {
-      display: block;
-      font-size: 12px;
-      font-weight: 700;
-      color: #cbd5e1;
-      margin-bottom: 4px;
-    }
-
-    .modal-card input, .modal-card select {
-      width: 100%;
-      background: #020617;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 9px 11px;
-      color: #fff;
-      font-size: 13px;
-    }
-
-    .modal-btns {
-      display: flex;
-      justify-content: flex-end;
-      gap: 8px;
-      margin-top: 4px;
-      flex-wrap: wrap;
-    }
-
-    @media (max-width: 640px) {
-      .top-overlay {
-        padding: max(8px, env(safe-area-inset-top)) 10px 12px;
-        gap: 6px;
-      }
-      .school-title { font-size: 13px; }
-      .clock-time { font-size: 19px; }
-      .kpi-mini { min-width: 48px; padding: 3px 6px; }
-      .kpi-val { font-size: 14px; }
-      .cam-hud {
-        padding-top: calc(max(8px, env(safe-area-inset-top)) + 92px);
-        padding-bottom: calc(max(8px, env(safe-area-inset-bottom)) + 106px);
-      }
-      .oval-wrap {
-        padding: 92px 16px 108px;
-      }
-      .hud-btn {
-        height: 36px;
-        padding: 0 10px;
-        font-size: 12px;
-      }
-      .st-title { font-size: 15px; }
-    }
+    .row { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 4px; }
   </style>
 </head>
 <body>
-  <section id="stageCam" class="cam-stage" onclick="toggleCamHud(event)" ondblclick="toggleFullscreen(event)">
-    <video id="camVideo" autoplay muted playsinline></video>
+  <div id="stage" onclick="toggleHud()" ondblclick="toggleFS(event)">
+    <video id="v" autoplay muted playsinline></video>
+    <div class="oval-wrap"><div id="oval"></div></div>
 
-    <div class="oval-wrap">
-      <div id="ovalGuide" class="oval-guide"></div>
+    <div id="top">
+      <span id="info" class="pill">Cargando base...</span>
+      <span id="kpis" class="pill">In: 0 · Out: 0 · --:--</span>
     </div>
 
-    <!-- INFORMACIÓN SUPERIOR FLOTANTE (NO ROBA PANTALLA) -->
-    <header class="top-overlay">
-      <div class="brand-box">
-        <div class="brand-row">
-          <span class="school-title">C.E.M.G. JUAN LINDO</span>
-          <span id="badgeBase" class="badge-base">0 rostros · 0 QR</span>
-        </div>
-        <div id="subInfo" class="school-sub">Año -- · Tablet Kiosco</div>
+    <div id="hud">
+      <div class="hud-box" onclick="event.stopPropagation()">
+        <button type="button" class="btn pri" onclick="toggleFS(event);resetHud();">⛶ Pantalla</button>
+        <button type="button" class="btn" onclick="switchCam();resetHud();">🔄 Cámara</button>
+        <button type="button" id="btnVoz" class="btn" onclick="toggleVoz();resetHud();">🔊 Voz</button>
+        <button type="button" class="btn" onclick="openCfg();">⚙ Config</button>
       </div>
-
-      <div class="top-metrics">
-        <div class="kpis-inline">
-          <div class="kpi-mini">
-            <div id="kpiIn" class="kpi-val" style="color:#38bdf8;">0</div>
-            <div class="kpi-lbl">INGRESOS</div>
-          </div>
-          <div class="kpi-mini">
-            <div id="kpiOut" class="kpi-val" style="color:#c084fc;">0</div>
-            <div class="kpi-lbl">SALIDAS</div>
-          </div>
-          <div class="kpi-mini">
-            <div id="kpiInside" class="kpi-val" style="color:#34d399;">0</div>
-            <div class="kpi-lbl">EN CENTRO</div>
-          </div>
-        </div>
-        <div class="clock-box">
-          <div id="clockTime" class="clock-time">--:--:--</div>
-          <div id="clockDate" class="clock-date">Sincronizando...</div>
-        </div>
-      </div>
-    </header>
-
-    <!-- HUD DE CONTROLES (SOLO APARECE AL TOCAR LA PANTALLA) -->
-    <div id="camHud" class="cam-hud">
-      <div class="hud-top-bar" onclick="event.stopPropagation()">
-        <div class="hud-pills">
-          <span id="pillModo" class="pill">Modo: AUTO</span>
-          <span id="pillIA" class="pill">Iniciando cámara e IA...</span>
-        </div>
-        <div class="hud-actions">
-          <button type="button" class="hud-btn primary" onclick="toggleFullscreen(event); resetHudTimer();">⛶ Pantalla Completa</button>
-          <button type="button" class="hud-btn" onclick="cambiarCamara(); resetHudTimer();">🔄 Cámara</button>
-          <button type="button" id="btnVoz" class="hud-btn" onclick="toggleVoz(); resetHudTimer();">🔊 Voz ON</button>
-          <button type="button" class="hud-btn" onclick="abrirBitacora(event);">📋 Historial</button>
-          <button type="button" class="hud-btn" onclick="abrirConfig(); resetHudTimer();">⚙ Config</button>
-        </div>
-      </div>
-
-      <div class="hud-bottom-bar" onclick="event.stopPropagation()">
-        <form class="manual-row" onsubmit="registrarManual(event)">
-          <input id="inpManual" type="text" inputmode="numeric" autocomplete="off" placeholder="DNI manual (sin guiones)..." onfocus="resetHudTimer()" oninput="resetHudTimer()" />
-          <button type="submit">Marcar</button>
+      <div class="hud-box" onclick="event.stopPropagation()">
+        <form class="manual" onsubmit="markManual(event)">
+          <input id="inpDni" type="text" inputmode="numeric" autocomplete="off" placeholder="DNI manual (sin guiones)..." onfocus="resetHud()" />
+          <button type="submit" class="btn pri" style="height:auto;">Marcar</button>
         </form>
-        <div id="diagBar" class="diag-bar">v6.8 | Iniciando...</div>
       </div>
     </div>
 
-    <!-- TARJETA DE ESTADO FLOTANTE INFERIOR -->
-    <footer class="bottom-overlay">
-      <div id="statusCard" class="status-card">
-        <div id="stTag" class="st-tag">ESPERANDO MARCA</div>
-        <div id="stTitle" class="st-title">Listo para escanear</div>
-        <div id="stSub" class="st-sub">Reconocimiento facial de alta coincidencia o Carnet QR</div>
+    <div class="bot">
+      <div id="st">
+        <div id="stTag">LISTO</div>
+        <div id="stNom">Escanee rostro o QR</div>
+        <div id="stSub">Toque la pantalla para opciones</div>
       </div>
-      <div id="tapHint" class="tap-hint">Toque la pantalla para controles, DNI manual o historial</div>
-    </footer>
-
-    <!-- ERROR DE CÁMARA -->
-    <div id="camErrBox" class="cam-err-box" onclick="event.stopPropagation()">
-      <div style="font-size:17px;font-weight:800;color:#fca5a5;">No se pudo abrir la cámara</div>
-      <div id="camErrTxt" style="font-size:13px;color:#cbd5e1;max-width:380px;"></div>
-      <button type="button" class="hud-btn primary" onclick="iniciarCamara()">Reintentar cámara</button>
     </div>
-  </section>
 
-  <!-- PANEL DESLIZABLE DE ÚLTIMAS MARCAS -->
-  <div id="panelBitacora" class="drawer-bg" onclick="cerrarBitacora(event)">
-    <div class="drawer-panel" onclick="event.stopPropagation()">
-      <div class="drawer-head">
-        <div style="font-size:15px;font-weight:900;color:#fff;">Últimas marcas de hoy</div>
-        <button type="button" class="hud-btn" onclick="cerrarBitacora()">✕ Cerrar</button>
-      </div>
-      <div id="feedList" class="feed-list"></div>
+    <div id="err" onclick="event.stopPropagation()">
+      <b style="color:#fca5a5;">No se pudo abrir la cámara</b>
+      <span id="errTxt" style="font-size:13px;color:#cbd5e1;"></span>
+      <button type="button" class="btn pri" onclick="startCam()">Reintentar</button>
     </div>
   </div>
 
-  <!-- MODAL CONFIGURACIÓN -->
-  <div id="modalConfig" class="modal-bg" onclick="cerrarConfig(event)">
-    <div class="modal-card" onclick="event.stopPropagation()">
-      <div style="font-size:16px;font-weight:900;color:#fff;">Configuración del Kiosco</div>
-
-      <div>
-        <label for="cfgGasUrl">URL del Web App (/exec)</label>
-        <input id="cfgGasUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
-      </div>
-
-      <div>
-        <label for="cfgModo">Modo de registro</label>
-        <select id="cfgModo">
-          <option value="AUTO">AUTO (Ingreso → Salida automático)</option>
-          <option value="INGRESO">Solo INGRESO</option>
-          <option value="SALIDA">Solo SALIDA</option>
-        </select>
-      </div>
-
-      <div>
-        <label for="cfgUmbral">Umbral facial (menor = más estricto, recomendado 0.50)</label>
-        <input id="cfgUmbral" type="number" step="0.01" min="0.35" max="0.62" />
-      </div>
-
-      <div>
-        <label for="cfgEspejo">Vista de cámara</label>
-        <select id="cfgEspejo">
-          <option value="1">Espejo horizontal (Cámara frontal)</option>
-          <option value="0">Normal sin espejo (Cámara trasera)</option>
-        </select>
-      </div>
-
-      <div class="modal-btns">
-        <button type="button" class="hud-btn" onclick="recargarBaseAhora()">🔄 Sincronizar Base</button>
-        <button type="button" class="hud-btn" onclick="cerrarConfig()">Cancelar</button>
-        <button type="button" class="hud-btn primary" onclick="guardarConfig()">Guardar</button>
+  <div id="cfgModal" onclick="if(event.target===this)closeCfg()">
+    <div class="card">
+      <b style="font-size:16px;">Configuración</b>
+      <div><label>URL del Web App (/exec)</label><input id="cfgUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" /></div>
+      <div><label>Modo</label><select id="cfgModo"><option value="AUTO">AUTO (Ingreso / Salida)</option><option value="INGRESO">Solo INGRESO</option><option value="SALIDA">Solo SALIDA</option></select></div>
+      <div><label>Umbral facial (0.50 recomendado)</label><input id="cfgUmb" type="number" step="0.01" min="0.35" max="0.62" /></div>
+      <div><label>Espejo</label><select id="cfgEsp"><option value="1">Sí (cámara frontal)</option><option value="0">No (cámara trasera)</option></select></div>
+      <div class="row">
+        <button type="button" class="btn" onclick="loadBase();closeCfg();">↻ Sincronizar</button>
+        <button type="button" class="btn" onclick="closeCfg()">Cancelar</button>
+        <button type="button" class="btn pri" onclick="saveCfg()">Guardar</button>
       </div>
     </div>
   </div>
 
   <script>
     (function () {
-      var MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model";
-      var STORAGE_KEY = "cemg_kiosco_cfg_v67";
+      var KEY = "cemg_kiosco_cfg_v67";
+      var MODELS = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model";
+      var qs = new URLSearchParams(location.search);
+      var saved = {};
+      try { saved = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem("cemg_kiosco_cfg_v66") || "{}"); } catch (_) {}
 
-      function recuperarGasUrlGuardada() {
-        var qs = new URLSearchParams(window.location.search);
-        var candParam = qs.get("gas") || qs.get("gasUrl") || qs.get("exec") || qs.get("url") || qs.get("api") || qs.get("apiUrl") || qs.get("backend") || qs.get("scriptUrl") || "";
-        if (candParam && candParam.indexOf("script.google.com") !== -1) return candParam.trim();
-
-        var clavesConocidas = [STORAGE_KEY, "cemg_kiosco_cfg_v66", "cemg_kiosco_cfg_v65", "cemg_kiosco_cfg_v6", "cemg_kiosco_cfg", "kiosco_cfg", "kioscoConfig", "CEMG_KIOSCO_URL", "kiosco_gas_url"];
-        for (var i = 0; i < clavesConocidas.length; i++) {
-          try {
-            var raw = localStorage.getItem(clavesConocidas[i]);
-            if (!raw) continue;
-            if (raw.indexOf("http") === 0 && raw.indexOf("script.google.com") !== -1) return raw.trim();
-            var parsed = JSON.parse(raw);
-            var u = parsed && (parsed.gasUrl || parsed.url || parsed.exec || parsed.api || parsed.scriptUrl);
-            if (u && String(u).indexOf("script.google.com") !== -1 && String(u).indexOf("reemplazar") === -1) return String(u).trim();
-          } catch (_) {}
-        }
-
-        // Búsqueda general en cualquier clave previa de localStorage
-        try {
-          for (var k = 0; k < localStorage.length; k++) {
-            var val = localStorage.getItem(localStorage.key(k)) || "";
-            var m = val.match(/https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec/);
-            if (m && m[0] && m[0].indexOf("reemplazar") === -1) return m[0];
-          }
-        } catch (_) {}
-        return "";
-      }
-
-      var qs = new URLSearchParams(window.location.search);
-      var cfgGuardada = {};
-      try { cfgGuardada = JSON.parse(localStorage.getItem(STORAGE_KEY) || localStorage.getItem("cemg_kiosco_cfg_v66") || localStorage.getItem("cemg_kiosco_cfg_v65") || "{}"); } catch (_) {}
-
-      var urlRecuperada = recuperarGasUrlGuardada();
-
+      var urlParam = qs.get("gas") || qs.get("gasUrl") || qs.get("exec") || qs.get("url") || "";
       var cfg = {
-        gasUrl: urlRecuperada || "",
-        modo: String(qs.get("modo") || cfgGuardada.modo || "AUTO").toUpperCase(),
-        umbral: parseFloat(cfgGuardada.umbral || "0.50"),
-        facingMode: String(cfgGuardada.facingMode || "user"),
-        espejo: cfgGuardada.espejo !== undefined ? !!cfgGuardada.espejo : (String(cfgGuardada.facingMode || "user") === "user"),
-        voz: cfgGuardada.voz !== undefined ? !!cfgGuardada.voz : true,
-        anio: String(qs.get("anio") || cfgGuardada.anio || "")
-      };
-      if (isNaN(cfg.umbral) || cfg.umbral < 0.35 || cfg.umbral > 0.62) cfg.umbral = 0.50;
-
-      var estado = {
-        stream: null,
-        iaLista: false,
-        iaDetector: "-",
-        iaBackend: "-",
-        camInfo: "-",
-        alumnos: [],
-        basePorDni: {},
-        faceMatcher: null,
-        rostrosListos: 0,
-        pendientes: 0,
-        sinRostro: 0,
-        qrEngine: "-",
-        qrTick: 0,
-        lastQrVal: "-",
-        lastFaceInfo: "-",
-        lastErr: "ninguno",
-        registrando: false,
-        regWatchdog: null,
-        recientePorDni: {},
-        streakDni: "",
-        streakCount: 0,
-        streakTs: 0,
-        hudTimer: null,
-        statusTimer: null,
-        bdDetector: null,
-        zxingReader: null
+        gasUrl: (urlParam.indexOf("script.google.com") !== -1 ? urlParam : (saved.gasUrl || "")).trim(),
+        modo: String(qs.get("modo") || saved.modo || "AUTO").toUpperCase(),
+        umbral: Math.min(0.62, Math.max(0.35, parseFloat(saved.umbral) || 0.50)),
+        facingMode: saved.facingMode || "user",
+        espejo: saved.espejo !== undefined ? !!saved.espejo : true,
+        voz: saved.voz !== undefined ? !!saved.voz : true,
+        anio: String(qs.get("anio") || saved.anio || "")
       };
 
-      var qrFullCanvas = document.createElement("canvas");
-      var qrFullCtx = qrFullCanvas.getContext("2d", { willReadFrequently: true });
-      var qrRoiCanvas = document.createElement("canvas");
-      var qrRoiCtx = qrRoiCanvas.getContext("2d", { willReadFrequently: true });
-      var qrSharpCanvas = document.createElement("canvas");
-      var qrSharpCtx = qrSharpCanvas.getContext("2d", { willReadFrequently: true });
-      var qrFlipCanvas = document.createElement("canvas");
-      var qrFlipCtx = qrFlipCanvas.getContext("2d", { willReadFrequently: true });
-      var faceCanvas = document.createElement("canvas");
-      var faceCtx = faceCanvas.getContext("2d", { willReadFrequently: true });
+      var st = { stream: null, ia: false, det: "", matcher: null, alumnos: [], mapa: {}, rostros: 0, busy: false, recent: {}, streakDni: "", streakN: 0, streakT: 0, hudT: null, stT: null, bd: null, ing: 0, sal: 0, tick: 0 };
+      var qrC = document.createElement("canvas"), qrX = qrC.getContext("2d", { willReadFrequently: true });
+      var fC = document.createElement("canvas"), fX = fC.getContext("2d", { willReadFrequently: true });
+      var $ = function (id) { return document.getElementById(id); };
+      var saveLocal = function () { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (_) {} };
+      if (cfg.gasUrl) saveLocal();
 
-      function $(id) { return document.getElementById(id); }
+      function paintTop() {
+        $("info").textContent = st.rostros + " rostros · " + st.alumnos.length + " QR" + (st.ia ? " · IA OK" : "");
+        $("kpis").textContent = "In: " + st.ing + " · Out: " + st.sal + " · " + new Date().toLocaleTimeString("es-HN", { hour12: false, hour: "2-digit", minute: "2-digit" });
+      }
+      setInterval(paintTop, 1000);
 
-      function esc(s) {
-        return String(s || "").replace(/[&<>"']/g, function (c) {
-          return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
-        });
+      function say(txt) {
+        if (!cfg.voz || !txt || !("speechSynthesis" in window)) return;
+        try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(txt); u.lang = "es-HN"; u.rate = 1.05; speechSynthesis.speak(u); } catch (_) {}
+      }
+      function beep(ok) {
+        try {
+          var C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+          var ctx = new C(), o = ctx.createOscillator(), g = ctx.createGain();
+          o.frequency.value = ok ? 880 : 330; g.gain.setValueAtTime(0.08, ctx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
+          o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.17);
+        } catch (_) {}
+      }
+      function showSt(cls, tag, nom, sub, voice) {
+        $("st").className = cls || ""; $("oval").className = cls || "";
+        $("stTag").textContent = tag; $("stNom").textContent = nom; $("stSub").textContent = sub || "";
+        if (voice) say(voice);
+        if (cls === "ok") beep(true); else if (cls === "warn" || cls === "err") beep(false);
+        clearTimeout(st.stT);
+        st.stT = setTimeout(function () {
+          $("st").className = ""; $("oval").className = "";
+          $("stTag").textContent = "LISTO"; $("stNom").textContent = "Escanee rostro o QR"; $("stSub").textContent = "Toque la pantalla para opciones";
+        }, 3500);
       }
 
-      function guardarCfgLocal() {
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg)); } catch (_) {}
-      }
-      if (cfg.gasUrl) guardarCfgLocal();
-
-      function actualizarDiag() {
-        var bar = $("diagBar");
-        if (!bar) return;
-        bar.textContent =
-          "v6.8 | Cám:" + estado.camInfo +
-          " | IA(" + estado.iaDetector + "/" + estado.iaBackend + "):" + (estado.iaLista ? "OK" : "cargando") +
-          " | Rostros:" + estado.rostrosListos +
-          " | ÚltRostro:" + estado.lastFaceInfo +
-          " | QR(" + estado.qrEngine + "):" + estado.lastQrVal +
-          " | Err:" + estado.lastErr;
-      }
-
-      /* ====== HUD LIMPIO (SOLO AL TOCAR LA PANTALLA DE CÁMARA) ====== */
-      window.resetHudTimer = function () {
-        if (estado.hudTimer) clearTimeout(estado.hudTimer);
-        estado.hudTimer = setTimeout(function () {
-          var ocupado =
-            $("modalConfig").classList.contains("open") ||
-            $("panelBitacora").classList.contains("open") ||
-            document.activeElement === $("inpManual");
-          if (!ocupado) {
-            $("stageCam").classList.remove("hud-visible");
-          }
-        }, 6500);
+      window.resetHud = function () {
+        clearTimeout(st.hudT);
+        st.hudT = setTimeout(function () {
+          if (!$("cfgModal").classList.contains("open") && document.activeElement !== $("inpDni")) $("stage").classList.remove("hud");
+        }, 6000);
       };
-
-      window.toggleCamHud = function () {
-        var stage = $("stageCam");
-        if (stage.classList.contains("hud-visible")) {
-          if (document.activeElement === $("inpManual")) {
-            $("inpManual").blur();
-          }
-          stage.classList.remove("hud-visible");
-          if (estado.hudTimer) clearTimeout(estado.hudTimer);
-        } else {
-          stage.classList.add("hud-visible");
-          window.resetHudTimer();
-        }
+      window.toggleHud = function () {
+        var on = $("stage").classList.toggle("hud");
+        if (on) resetHud(); else { clearTimeout(st.hudT); $("inpDni").blur(); }
       };
-
-      window.abrirBitacora = function (e) {
-        if (e && e.stopPropagation) e.stopPropagation();
-        if (estado.hudTimer) clearTimeout(estado.hudTimer);
-        $("panelBitacora").classList.add("open");
-      };
-
-      window.cerrarBitacora = function (e) {
-        if (e && e.target !== $("panelBitacora")) return;
-        $("panelBitacora").classList.remove("open");
-        window.resetHudTimer();
-      };
-
-      window.toggleFullscreen = function (e) {
+      window.toggleFS = function (e) {
         if (e && e.stopPropagation) e.stopPropagation();
         try {
-          var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
-          if (!fsEl) {
-            var root = document.documentElement;
-            if (root.requestFullscreen) root.requestFullscreen().catch(function () {});
-            else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
+          if (!(document.fullscreenElement || document.webkitFullscreenElement)) {
+            var r = document.documentElement;
+            if (r.requestFullscreen) r.requestFullscreen().catch(function () {});
+            else if (r.webkitRequestFullscreen) r.webkitRequestFullscreen();
           } else {
             if (document.exitFullscreen) document.exitFullscreen().catch(function () {});
             else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
           }
         } catch (_) {}
       };
-
-      function hablar(texto) {
-        if (!cfg.voz || !("speechSynthesis" in window) || !texto) return;
-        try {
-          window.speechSynthesis.cancel();
-          var u = new SpeechSynthesisUtterance(texto);
-          u.lang = "es-HN";
-          u.rate = 1.04;
-          window.speechSynthesis.speak(u);
-        } catch (_) {}
-      }
-
-      function beep(ok) {
-        try {
-          var AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (!AudioCtx) return;
-          var ctx = new AudioCtx();
-          var osc = ctx.createOscillator();
-          var g = ctx.createGain();
-          osc.type = "sine";
-          osc.frequency.value = ok ? 880 : 340;
-          g.gain.setValueAtTime(0.08, ctx.currentTime);
-          g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.16);
-          osc.connect(g);
-          g.connect(ctx.destination);
-          osc.start();
-          osc.stop(ctx.currentTime + 0.17);
-        } catch (_) {}
-      }
-
-      window.toggleVoz = function () {
-        cfg.voz = !cfg.voz;
-        $("btnVoz").textContent = cfg.voz ? "🔊 Voz ON" : "🔇 Voz OFF";
-        guardarCfgLocal();
+      window.toggleVoz = function () { cfg.voz = !cfg.voz; $("btnVoz").textContent = cfg.voz ? "🔊 Voz" : "🔇 Voz"; saveLocal(); };
+      window.openCfg = function () {
+        $("cfgUrl").value = cfg.gasUrl; $("cfgModo").value = cfg.modo;
+        $("cfgUmb").value = cfg.umbral; $("cfgEsp").value = cfg.espejo ? "1" : "0";
+        $("cfgModal").classList.add("open");
+      };
+      window.closeCfg = function () { $("cfgModal").classList.remove("open"); resetHud(); };
+      window.saveCfg = function () {
+        cfg.gasUrl = $("cfgUrl").value.trim(); cfg.modo = $("cfgModo").value;
+        var u = parseFloat($("cfgUmb").value); if (u >= 0.35 && u <= 0.62) cfg.umbral = u;
+        cfg.espejo = $("cfgEsp").value === "1"; saveLocal();
+        $("v").classList.toggle("flip", cfg.espejo);
+        closeCfg(); loadBase();
       };
 
-      function actualizarReloj() {
-        var ahora = new Date();
-        $("clockTime").textContent = ahora.toLocaleTimeString("es-HN", { hour12: false });
-        $("clockDate").textContent = ahora.toLocaleDateString("es-HN", {
-          weekday: "long", day: "numeric", month: "long", year: "numeric"
-        });
-      }
-      setInterval(actualizarReloj, 1000);
-      actualizarReloj();
-
-      /* ====== JSONP GAS ====== */
-      function llamarGas(op, extraParams) {
+      function gas(op, extra) {
         return new Promise(function (resolve, reject) {
-          if (!cfg.gasUrl || cfg.gasUrl.indexOf("http") !== 0) {
-            reject(new Error("Falta URL /exec: abra el kiosco desde Asistencia Facial o configúrela en Config."));
-            return;
-          }
-          var cbName = "cbKiosco_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
-          var params = new URLSearchParams();
-          params.set("api", "kiosco");
-          params.set("op", op);
-          if (cfg.anio) params.set("anio", cfg.anio);
-          if (extraParams) {
-            Object.keys(extraParams).forEach(function (k) {
-              if (extraParams[k] !== undefined && extraParams[k] !== null) {
-                params.set(k, String(extraParams[k]));
-              }
-            });
-          }
-          params.set("callback", cbName);
-          params.set("_t", String(Date.now()));
-
-          var sep = cfg.gasUrl.indexOf("?") === -1 ? "?" : "&";
-          var script = document.createElement("script");
-          var done = false;
-          var timer = setTimeout(function () {
-            if (done) return;
-            done = true;
-            limpiar();
-            reject(new Error("Tiempo agotado (" + op + ")"));
-          }, 22000);
-
-          function limpiar() {
-            clearTimeout(timer);
-            try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
-            if (script.parentNode) script.parentNode.removeChild(script);
-          }
-
-          window[cbName] = function (data) {
-            if (done) return;
-            done = true;
-            limpiar();
-            resolve(data);
-          };
-
-          script.onerror = function () {
-            if (done) return;
-            done = true;
-            limpiar();
-            reject(new Error("Sin conexión con servidor (" + op + ")"));
-          };
-
-          script.src = cfg.gasUrl + sep + params.toString();
-          document.head.appendChild(script);
+          if (!cfg.gasUrl || cfg.gasUrl.indexOf("http") !== 0) return reject(new Error("Configure URL /exec en Config"));
+          var cb = "cbK_" + Date.now() + "_" + Math.floor(Math.random() * 99999);
+          var p = new URLSearchParams(Object.assign({ api: "kiosco", op: op, callback: cb, _t: Date.now() }, cfg.anio ? { anio: cfg.anio } : {}, extra || {}));
+          var s = document.createElement("script"), done = false;
+          var t = setTimeout(function () { if (!done) { done = true; clean(); reject(new Error("Tiempo agotado")); } }, 20000);
+          function clean() { clearTimeout(t); try { delete window[cb]; } catch (_) {} if (s.parentNode) s.parentNode.removeChild(s); }
+          window[cb] = function (d) { if (!done) { done = true; clean(); resolve(d); } };
+          s.onerror = function () { if (!done) { done = true; clean(); reject(new Error("Sin conexión")); } };
+          s.src = cfg.gasUrl + (cfg.gasUrl.indexOf("?") === -1 ? "?" : "&") + p.toString();
+          document.head.appendChild(s);
         });
       }
 
-      function aplicarResumenYBitacora(res) {
+      function applyCount(res) {
         if (!res) return;
-        var r = res.resumen || res;
-        var ing = Number(r.ingresosHoy ?? r.ingresos ?? 0);
-        var sal = Number(r.salidasHoy ?? r.salidas ?? 0);
-        var enc = r.enCentroHoy !== undefined ? Number(r.enCentroHoy) : Math.max(0, ing - sal);
-
-        $("kpiIn").textContent = String(ing);
-        $("kpiOut").textContent = String(sal);
-        $("kpiInside").textContent = String(enc);
-
-        if (res.anio) {
-          cfg.anio = String(res.anio);
-          $("subInfo").textContent = "Año " + res.anio + " · Tablet Kiosco";
-        }
-
-        var lista = Array.isArray(res.bitacoraHoy) ? res.bitacoraHoy : (Array.isArray(res.bitacora) ? res.bitacora : null);
-        if (!lista) return;
-
-        var cont = $("feedList");
-        if (lista.length === 0) {
-          cont.innerHTML = '<div style="font-size:12px;color:#64748b;text-align:center;padding:18px 8px;">Sin marcas registradas hoy</div>';
-          return;
-        }
-
-        cont.innerHTML = lista.slice(0, 40).map(function (it) {
-          var est = String(it.estado || it.movimiento || "INGRESO").toUpperCase();
-          var tieneSalida = !!String(it.salida || "").trim();
-          var tipoTxt = tieneSalida ? "SALIDA" : (est.indexOf("SAL") !== -1 ? "SALIDA" : "INGRESO");
-          var badgeCls = tipoTxt === "SALIDA" ? "out" : (est === "TARDANZA" ? "late" : "in");
-          var horaShow = tieneSalida ? it.salida : (it.ingreso || it.hora || "--:--");
-          var gradoSec = [it.grado || it.curso || "", it.seccion || ""].filter(Boolean).join(" ");
-          var subTxt = [gradoSec, it.metodo || ""].filter(Boolean).join(" · ");
-
-          return (
-            '<div class="feed-item">' +
-              '<div style="min-width:0;">' +
-                '<div class="feed-name">' + esc(it.nombre || it.identidad || "") + '</div>' +
-                '<div class="feed-meta">' + esc(subTxt) + '</div>' +
-              '</div>' +
-              '<div class="feed-right">' +
-                '<div class="feed-badge ' + badgeCls + '">' + esc(tipoTxt) + '</div>' +
-                '<div class="feed-time">' + esc(horaShow) + '</div>' +
-              '</div>' +
-            '</div>'
-          );
-        }).join("");
+        var r = res.conteoHoy || res.resumen || res;
+        st.ing = Number(r.ingresosHoy ?? r.ingresos ?? st.ing) || 0;
+        st.sal = Number(r.salidasHoy ?? r.salidas ?? st.sal) || 0;
+        if (res.anio) cfg.anio = String(res.anio);
+        paintTop();
       }
 
-      function registrarDniEnMapa(dniRaw, alum) {
+      function findAlum(dniRaw) {
         var d = String(dniRaw || "").replace(/[^0-9]/g, "");
-        if (!d) return;
-        estado.basePorDni[d] = alum;
-        if (d.length < 13) estado.basePorDni[d.padStart(13, "0")] = alum;
-        var sinCero = d.replace(/^0+/, "");
-        if (sinCero) estado.basePorDni[sinCero] = alum;
+        return d ? (st.mapa[d] || st.mapa[d.padStart(13, "0")] || st.mapa[d.replace(/^0+/, "")] || null) : null;
       }
 
-      function buscarAlumnoLocal(dniRaw) {
-        var d = String(dniRaw || "").replace(/[^0-9]/g, "");
-        if (!d) return null;
-        return estado.basePorDni[d] || estado.basePorDni[d.padStart(13, "0")] || estado.basePorDni[d.replace(/^0+/, "")] || null;
-      }
-
-      function reconstruirMatcher(alumnos) {
-        estado.alumnos = Array.isArray(alumnos) ? alumnos : [];
-        estado.basePorDni = {};
-        var descriptors = [];
-        var pend = 0, sinR = 0;
-
-        estado.alumnos.forEach(function (a) {
-          var dni = String(a.dni || a.identidad || "").replace(/[^0-9]/g, "");
-          if (!dni) return;
-          registrarDniEnMapa(dni, a);
-
-          if (a.sinRostro) sinR++;
-          else if (a.tf && !a.tv) pend++;
-
-          var vec = a.vec || a.d || a.vector;
-          if (Array.isArray(vec) && vec.length === 128 && typeof faceapi !== "undefined") {
-            try {
-              descriptors.push(new faceapi.LabeledFaceDescriptors(dni, [new Float32Array(vec)]));
-            } catch (_) {}
-          }
-        });
-
-        estado.rostrosListos = descriptors.length;
-        estado.pendientes = pend;
-        estado.sinRostro = sinR;
-        estado.faceMatcher = descriptors.length > 0 ? new faceapi.FaceMatcher(descriptors, cfg.umbral || 0.50) : null;
-
-        $("badgeBase").textContent = estado.rostrosListos + " rostros · " + estado.alumnos.length + " QR";
-        $("pillIA").textContent = (estado.iaLista ? "IA lista · " : "IA cargando · ") + estado.rostrosListos + " rostros · QR activo";
-        actualizarDiag();
-      }
-
-      async function cargarBase() {
-        if (!cfg.gasUrl) {
-          estado.lastErr = "Falta URL /exec en Config";
-          mostrarTarjeta("err", "FALTA ENLACE DEL SERVIDOR", "Configure la URL /exec", "Toque la pantalla → ⚙ Config o abra desde Asistencia Facial", "");
-          actualizarDiag();
-          return;
-        }
+      window.loadBase = async function () {
+        if (!cfg.gasUrl) return showSt("err", "FALTA ENLACE", "Configure URL /exec", "Toque la pantalla → ⚙ Config");
         try {
-          var res = await llamarGas("base");
-          if (!res || res.ok === false) throw new Error((res && res.message) || "Error cargando base");
-          reconstruirMatcher(res.alumnos || []);
-          aplicarResumenYBitacora(res);
-          estado.lastErr = "ninguno";
-        } catch (err) {
-          estado.lastErr = err.message || String(err);
-          mostrarTarjeta("err", "ERROR DE BASE", "No sincronizó alumnos", estado.lastErr, "");
-        }
-        actualizarDiag();
-      }
-
-      async function sincronizarEstadoVivo() {
-        if (!cfg.gasUrl) return;
-        try {
-          var res = await llamarGas("estado");
-          if (res && res.ok !== false) aplicarResumenYBitacora(res);
-        } catch (_) {}
-      }
-
-      function mostrarTarjeta(tipo, tag, titulo, sub, textoVoz) {
-        var card = $("statusCard");
-        var oval = $("ovalGuide");
-        card.className = "status-card " + (tipo || "");
-        oval.className = "oval-guide " + (tipo || "");
-        $("stTag").textContent = tag || "ESPERANDO MARCA";
-        $("stTitle").textContent = titulo || "";
-        $("stSub").textContent = sub || "";
-
-        if (textoVoz) hablar(textoVoz);
-        if (tipo === "ok") beep(true);
-        else if (tipo === "warn" || tipo === "err") beep(false);
-
-        if (estado.statusTimer) clearTimeout(estado.statusTimer);
-        estado.statusTimer = setTimeout(function () {
-          card.className = "status-card";
-          oval.className = "oval-guide";
-          $("stTag").textContent = "ESPERANDO MARCA";
-          $("stTitle").textContent = "Listo para escanear";
-          $("stSub").textContent = "Reconocimiento facial de alta coincidencia o Carnet QR";
-        }, 3800);
-      }
-
-      function primerNombre(nombreCompleto) {
-        var p = String(nombreCompleto || "").trim().split(/\s+/);
-        return p[0] || "Estudiante";
-      }
-
-      async function ejecutarRegistro(dniRaw, metodo) {
-        var dni = String(dniRaw || "").replace(/[^0-9]/g, "");
-        if (!dni || estado.registrando) return;
-
-        var ahora = Date.now();
-        var prevTs = estado.recientePorDni[dni] || 0;
-        if (ahora - prevTs < 3200) return;
-
-        estado.recientePorDni[dni] = ahora;
-        estado.registrando = true;
-        if (estado.regWatchdog) clearTimeout(estado.regWatchdog);
-        estado.regWatchdog = setTimeout(function () { estado.registrando = false; }, 16000);
-
-        var alum = buscarAlumnoLocal(dni);
-        var nombreRef = alum ? (alum.nombre || dni) : dni;
-        var dniEnviar = (alum && alum.dni) ? alum.dni : dni;
-
-        mostrarTarjeta("", "PROCESANDO (" + metodo + ")", nombreRef, "Registrando asistencia...", "");
-
-        try {
-          var res = await llamarGas("registrar", {
-            dni: dniEnviar,
-            modo: cfg.modo || "AUTO",
-            metodo: metodo
-          });
-
-          if (!res || res.ok === false) {
-            var msgErr = (res && (res.mensaje || res.message)) || "No registrado";
-            mostrarTarjeta("err", "NO REGISTRADO", nombreRef, msgErr, msgErr);
-            estado.lastErr = msgErr;
-          } else {
-            var mov = String(res.movimiento || res.estado || "").toUpperCase();
-            var nombreReal = res.nombre || nombreRef;
-            var pNom = primerNombre(nombreReal);
-            var cursoTxt = [res.grado || (alum && alum.grado) || "", res.seccion || (alum && alum.seccion) || ""].filter(Boolean).join(" ");
-            var horaTxt = res.hora || "";
-            var subInfo = [cursoTxt, horaTxt, metodo].filter(Boolean).join(" · ");
-
-            if (mov === "YA_SALIO") {
-              var msgSalio = pNom + " ya salió";
-              mostrarTarjeta("warn", "YA COMPLETÓ SU JORNADA", nombreReal, subInfo || msgSalio, msgSalio);
-            } else if (mov === "YA_MARCO" || mov === "REPETIDO" || mov === "ESPERE") {
-              var msgMarco = pNom + " ya marcó";
-              mostrarTarjeta("warn", "MARCA YA REGISTRADA", nombreReal, res.mensaje || subInfo, msgMarco);
-            } else if (mov === "SALIDA") {
-              mostrarTarjeta("ok", "SALIDA REGISTRADA", nombreReal, subInfo, "Feliz regreso, " + pNom);
-            } else {
-              var tagIn = "INGRESO · " + String(res.estado || "PUNTUAL").toUpperCase();
-              mostrarTarjeta("ok", tagIn, nombreReal, subInfo, "Bienvenido, " + pNom);
+          var res = await gas("base");
+          if (!res || res.status === "error" || res.ok === false) throw new Error((res && res.message) || "Error de base");
+          st.alumnos = res.alumnos || []; st.mapa = {};
+          var desc = [];
+          st.alumnos.forEach(function (a) {
+            var d = String(a.dni || a.identidad || "").replace(/[^0-9]/g, ""); if (!d) return;
+            st.mapa[d] = st.mapa[d.padStart(13, "0")] = st.mapa[d.replace(/^0+/, "")] = a;
+            var vec = a.d || a.vec || a.vector;
+            if (Array.isArray(vec) && vec.length === 128 && typeof faceapi !== "undefined") {
+              desc.push(new faceapi.LabeledFaceDescriptors(d, [new Float32Array(vec)]));
             }
-
-            if (res.resumen || res.bitacoraHoy) aplicarResumenYBitacora(res);
-            else sincronizarEstadoVivo();
-            estado.lastErr = "ninguno";
-          }
-        } catch (err) {
-          var m = err.message || String(err);
-          estado.lastErr = m;
-          mostrarTarjeta("err", "ERROR DE CONEXIÓN", nombreRef, m, "");
-        } finally {
-          if (estado.regWatchdog) clearTimeout(estado.regWatchdog);
-          estado.registrando = false;
-          actualizarDiag();
-        }
-      }
-
-      window.registrarManual = function (e) {
-        if (e && e.preventDefault) e.preventDefault();
-        var inp = $("inpManual");
-        var dni = String(inp.value || "").replace(/[^0-9]/g, "");
-        if (dni.length < 8) {
-          mostrarTarjeta("warn", "DNI INVÁLIDO", "Ingrese el DNI completo", "Mínimo 8 dígitos sin guiones", "");
-          return;
-        }
-        inp.value = "";
-        inp.blur();
-        $("stageCam").classList.remove("hud-visible");
-        if (estado.hudTimer) clearTimeout(estado.hudTimer);
-        delete estado.recientePorDni[dni];
-        ejecutarRegistro(dni, "MANUAL");
+          });
+          st.rostros = desc.length;
+          st.matcher = desc.length ? new faceapi.FaceMatcher(desc, cfg.umbral) : null;
+          applyCount(res);
+        } catch (e) { showSt("err", "ERROR DE BASE", "No sincronizó", e.message); }
       };
 
-      /* ====== LECTURA QR (FULL + ZOOM + NITIDEZ + ESPEJO + ZXING) ====== */
-      function extraerDniDeQr(textoRaw) {
-        var t = String(textoRaw || "").trim();
-        if (!t) return "";
-        try { t = decodeURIComponent(t); } catch (_) {}
+      async function syncCount() { if (cfg.gasUrl) try { applyCount(await gas("estado")); } catch (_) {} }
 
-        var mParam = t.match(/[?&](?:dni|identidad|id)=([0-9\-]{8,20})/i);
-        if (mParam && mParam[1]) return mParam[1].replace(/[^0-9]/g, "");
+      async function mark(dniRaw, metodo) {
+        var dni = String(dniRaw || "").replace(/[^0-9]/g, "");
+        if (!dni || st.busy || (Date.now() - (st.recent[dni] || 0)) < 3500) return;
+        st.recent[dni] = Date.now(); st.busy = true;
+        var wd = setTimeout(function () { st.busy = false; }, 15000);
+        var a = findAlum(dni), nomRef = a ? (a.nom || a.nombre || dni) : dni;
+        showSt("", "PROCESANDO (" + metodo + ")", nomRef, "Guardando...");
+        try {
+          var res = await gas("registrar", { dni: (a && a.dni) || dni, modo: cfg.modo, metodo: metodo });
+          var cod = String(res.codigo || res.movimiento || "").toUpperCase();
+          var sr = String(res.status || "").toLowerCase();
+          var nom = res.nombre || res.nom || nomRef;
+          var pNom = res.primerNombre || String(nom).trim().split(/\s+/)[0] || "Estudiante";
+          var sub = [res.grado || res.cur || (a && (a.cur || a.grado)) || "", res.seccion || res.sec || (a && (a.sec || a.seccion)) || "", res.hora || ""].filter(Boolean).join(" · ");
 
-        var m13 = t.match(/(?:^|[^0-9])(\d{13})(?:[^0-9]|$)/);
-        if (m13 && m13[1]) return m13[1];
-
-        var soloDig = t.replace(/[^0-9]/g, "");
-        if (soloDig.length >= 8 && soloDig.length <= 15) return soloDig;
-        return "";
+          if (cod === "YA_SALIO" || sr === "info_ya_salio") {
+            showSt("warn", "YA COMPLETÓ JORNADA", nom, res.message || (pNom + " ya salió"), pNom + " ya salió"); syncCount();
+          } else if (cod === "YA_MARCO" || sr === "info_ya_marco") {
+            showSt("warn", "MARCA YA REGISTRADA", nom, (res.ingreso ? "Ingreso: " + res.ingreso + " · " : "") + (res.message || (pNom + " ya marcó")), pNom + " ya marcó"); syncCount();
+          } else if (cod === "SIN_INGRESO" || sr === "info_sin_ingreso") {
+            showSt("warn", "SIN INGRESO PREVIO", nom, res.message || "Sin ingreso hoy", pNom + " sin ingreso"); syncCount();
+          } else if (!res || res.ok === false || sr === "error") {
+            var m = (res && (res.message || res.mensaje)) || "No registrado";
+            showSt("err", "NO REGISTRADO", nom, m, m);
+          } else if (cod === "SALIDA_OK" || String(res.movimiento || "").toUpperCase() === "SALIDA") {
+            showSt("ok", "SALIDA REGISTRADA", nom, sub, "Feliz regreso, " + pNom);
+            if (res.conteoHoy || res.resumen) applyCount(res); else syncCount();
+          } else {
+            showSt("ok", "INGRESO · " + String(res.estado || "PUNTUAL").toUpperCase(), nom, sub, "Bienvenido, " + pNom);
+            if (res.conteoHoy || res.resumen) applyCount(res); else syncCount();
+          }
+        } catch (e) { showSt("err", "SIN CONEXIÓN", nomRef, e.message); }
+        finally { clearTimeout(wd); st.busy = false; }
       }
 
-      async function inicializarMotoresQr() {
-        if ("BarcodeDetector" in window) {
+      window.markManual = function (e) {
+        e.preventDefault();
+        var d = $("inpDni").value.replace(/[^0-9]/g, "");
+        if (d.length < 8) return showSt("warn", "DNI INVÁLIDO", "Ingrese al menos 8 dígitos", "");
+        $("inpDni").value = ""; $("inpDni").blur(); $("stage").classList.remove("hud");
+        delete st.recent[d]; mark(d, "MANUAL");
+      };
+
+      function getDniQr(raw) {
+        var t = String(raw || "").trim(); try { t = decodeURIComponent(t); } catch (_) {}
+        var m = t.match(/[?&](?:dni|identidad|id)=([0-9\-]{8,20})/i) || t.match(/(?:^|[^0-9])(\d{13})(?:[^0-9]|$)/);
+        if (m && m[1]) return m[1].replace(/[^0-9]/g, "");
+        var d = t.replace(/[^0-9]/g, "");
+        return (d.length >= 8 && d.length <= 15) ? d : "";
+      }
+
+      async function loopQr() {
+        var v = $("v");
+        if (v && v.readyState >= 2 && v.videoWidth && !st.busy) {
+          var txt = "";
+          st.tick = (st.tick + 1) % 2;
           try {
-            var fmts = typeof window.BarcodeDetector.getSupportedFormats === "function"
-              ? await window.BarcodeDetector.getSupportedFormats()
-              : ["qr_code"];
-            if (fmts.indexOf("qr_code") !== -1) {
-              estado.bdDetector = new window.BarcodeDetector({ formats: ["qr_code"] });
+            if (st.bd) { var h = await st.bd.detect(v); if (h.length && h[0].rawValue) txt = h[0].rawValue; }
+            if (!txt && typeof jsQR === "function") {
+              var vw = v.videoWidth, vh = v.videoHeight;
+              var side = st.tick ? Math.min(vw, vh) * 0.58 : vw;
+              var sx = st.tick ? (vw - side) / 2 : 0, sy = st.tick ? (vh - side) / 2 : 0;
+              var sw = st.tick ? side : vw, sh = st.tick ? side : vh;
+              var dw = Math.min(sw, 960), dh = Math.round(sh * (dw / sw));
+              qrC.width = dw; qrC.height = dh;
+              qrX.drawImage(v, sx, sy, sw, sh, 0, 0, dw, dh);
+              var r = jsQR(qrX.getImageData(0, 0, dw, dh).data, dw, dh, { inversionAttempts: "attemptBoth" });
+              if (r && r.data) txt = r.data;
+            }
+            if (txt) {
+              var dni = getDniQr(txt);
+              if (dni) mark(dni, "QR");
+              else showSt("warn", "QR NO VÁLIDO", "Código sin DNI", txt.slice(0, 40));
             }
           } catch (_) {}
         }
-        if (typeof window.ZXing !== "undefined" && window.ZXing.QRCodeReader) {
-          try { estado.zxingReader = new window.ZXing.QRCodeReader(); } catch (_) {}
-        }
-        var activos = [];
-        if (estado.bdDetector) activos.push("BD");
-        if (typeof window.jsQR === "function") activos.push("jsQR");
-        if (estado.zxingReader) activos.push("ZX");
-        estado.qrEngine = activos.length ? activos.join("+") : "ninguno";
-        actualizarDiag();
+        setTimeout(loopQr, 150);
       }
 
-      // Filtro de nitidez 3x3 + contraste adaptativo para códigos QR pequeños o levemente desenfocados
-      function enfocarYContrastar(srcData, dstData, w, h) {
-        var s = srcData.data;
-        var d = dstData.data;
-        for (var y = 1; y < h - 1; y++) {
-          for (var x = 1; x < w - 1; x++) {
-            var idx = (y * w + x) * 4;
-            var c = ((s[idx] * 77 + s[idx + 1] * 150 + s[idx + 2] * 29) >> 8);
-            var u = ((s[idx - w * 4] * 77 + s[idx - w * 4 + 1] * 150 + s[idx - w * 4 + 2] * 29) >> 8);
-            var dn = ((s[idx + w * 4] * 77 + s[idx + w * 4 + 1] * 150 + s[idx + w * 4 + 2] * 29) >> 8);
-            var lf = ((s[idx - 4] * 77 + s[idx - 3] * 150 + s[idx - 2] * 29) >> 8);
-            var rg = ((s[idx + 4] * 77 + s[idx + 5] * 150 + s[idx + 6] * 29) >> 8);
-            var sharp = c * 5 - (u + dn + lf + rg);
-            sharp = Math.round((sharp - 128) * 1.35 + 128);
-            if (sharp < 0) sharp = 0;
-            else if (sharp > 255) sharp = 255;
-            d[idx] = d[idx + 1] = d[idx + 2] = sharp;
-            d[idx + 3] = 255;
-          }
-        }
-        return dstData;
-      }
-
-      function decodificarJsQr(imgData) {
-        if (typeof window.jsQR !== "function") return "";
+      async function loadIA() {
+        if (typeof faceapi === "undefined") return;
         try {
-          var res = window.jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: "attemptBoth" });
-          return res && res.data ? String(res.data) : "";
-        } catch (_) { return ""; }
-      }
-
-      function decodificarZxing(imgData) {
-        if (!estado.zxingReader || typeof window.ZXing === "undefined") return "";
-        try {
-          var w = imgData.width, h = imgData.height, rgba = imgData.data;
-          var lum = new Uint8ClampedArray(w * h);
-          for (var i = 0, p = 0; i < rgba.length; i += 4, p++) {
-            lum[p] = (rgba[i] * 77 + rgba[i + 1] * 150 + rgba[i + 2] * 29) >> 8;
-          }
-          var source = new window.ZXing.RGBLuminanceSource(lum, w, h);
-          var bitmap = new window.ZXing.BinaryBitmap(new window.ZXing.HybridBinarizer(source));
-          var hints = new Map();
-          if (window.ZXing.DecodeHintType && window.ZXing.DecodeHintType.TRY_HARDER) {
-            hints.set(window.ZXing.DecodeHintType.TRY_HARDER, true);
-          }
-          var res = estado.zxingReader.decode(bitmap, hints);
-          return res && res.getText ? String(res.getText() || "") : "";
-        } catch (_) { return ""; }
-      }
-
-      async function escanearQrFrame() {
-        var video = $("camVideo");
-        if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
-
-        var vw = video.videoWidth;
-        var vh = video.videoHeight;
-        var texto = "";
-        estado.qrTick = (estado.qrTick + 1) % 3;
-
-        try {
-          // 1) Native BarcodeDetector directo sobre el video completo
-          if (estado.bdDetector) {
-            try {
-              var hits = await estado.bdDetector.detect(video);
-              if (hits && hits.length > 0 && hits[0].rawValue) texto = hits[0].rawValue;
-            } catch (_) {}
-          }
-
-          // 2) Full frame nativo (hasta 1280px) con jsQR -> detecta QR en cualquier posición
-          if (!texto) {
-            var fw = Math.min(vw, 1280);
-            var fh = Math.round(vh * (fw / vw));
-            if (qrFullCanvas.width !== fw || qrFullCanvas.height !== fh) {
-              qrFullCanvas.width = fw;
-              qrFullCanvas.height = fh;
-            }
-            qrFullCtx.drawImage(video, 0, 0, fw, fh);
-            var fullImg = qrFullCtx.getImageData(0, 0, fw, fh);
-            texto = decodificarJsQr(fullImg);
-          }
-
-          // 3) Zoom central suave (65% en tick 0, 42% en tick 1) + nitidez 3x3
-          if (!texto && (estado.qrTick === 0 || estado.qrTick === 1)) {
-            var factor = estado.qrTick === 0 ? 0.65 : 0.42;
-            var side = Math.round(Math.min(vw, vh) * factor);
-            var sx = Math.max(0, Math.round((vw - side) / 2));
-            var sy = Math.max(0, Math.round((vh - side) / 2));
-            var sz = 560;
-            if (qrRoiCanvas.width !== sz) {
-              qrRoiCanvas.width = sz; qrRoiCanvas.height = sz;
-              qrSharpCanvas.width = sz; qrSharpCanvas.height = sz;
-            }
-            qrRoiCtx.imageSmoothingEnabled = true;
-            qrRoiCtx.imageSmoothingQuality = "high";
-            qrRoiCtx.drawImage(video, sx, sy, side, side, 0, 0, sz, sz);
-
-            if (estado.bdDetector) {
-              try {
-                var hitsRoi = await estado.bdDetector.detect(qrRoiCanvas);
-                if (hitsRoi && hitsRoi.length > 0 && hitsRoi[0].rawValue) texto = hitsRoi[0].rawValue;
-              } catch (_) {}
-            }
-
-            if (!texto) {
-              var roiRaw = qrRoiCtx.getImageData(0, 0, sz, sz);
-              texto = decodificarJsQr(roiRaw);
-
-              if (!texto) {
-                var sharpDst = qrSharpCtx.createImageData(sz, sz);
-                enfocarYContrastar(roiRaw, sharpDst, sz, sz);
-                texto = decodificarJsQr(sharpDst) || decodificarZxing(sharpDst);
-              }
-            }
-          }
-
-          // 4) Respaldo espejo horizontal completo (tick 2)
-          if (!texto && estado.qrTick === 2) {
-            var mw = Math.min(vw, 900);
-            var mh = Math.round(vh * (mw / vw));
-            if (qrFlipCanvas.width !== mw || qrFlipCanvas.height !== mh) {
-              qrFlipCanvas.width = mw;
-              qrFlipCanvas.height = mh;
-            }
-            qrFlipCtx.save();
-            qrFlipCtx.translate(mw, 0);
-            qrFlipCtx.scale(-1, 1);
-            qrFlipCtx.drawImage(video, 0, 0, mw, mh);
-            qrFlipCtx.restore();
-            var flipImg = qrFlipCtx.getImageData(0, 0, mw, mh);
-            texto = decodificarJsQr(flipImg) || decodificarZxing(flipImg);
-          }
-
-          if (texto) {
-            var dniQr = extraerDniDeQr(texto);
-            if (dniQr) {
-              estado.lastQrVal = dniQr;
-              actualizarDiag();
-              ejecutarRegistro(dniQr, "QR");
-            } else {
-              estado.lastQrVal = "sinDNI";
-              mostrarTarjeta("warn", "QR DETECTADO SIN DNI", "Código QR no institucional", texto.slice(0, 48), "");
-              actualizarDiag();
-            }
-          }
-        } catch (errQr) {
-          estado.lastErr = "QR:" + (errQr.message || String(errQr));
-          actualizarDiag();
-        }
-      }
-
-      async function bucleQr() {
-        await escanearQrFrame();
-        setTimeout(bucleQr, 120);
-      }
-
-      /* ====== RECONOCIMIENTO FACIAL (SsdMobilenetv1 = MISMO MODELO QUE INDEXADO) ====== */
-      async function cargarModelosIA() {
-        if (typeof faceapi === "undefined") {
-          estado.lastErr = "faceapi no cargó";
-          actualizarDiag();
-          return;
-        }
-        try {
-          if (faceapi.tf && faceapi.tf.setBackend) {
-            try {
-              await faceapi.tf.setBackend("webgl");
-              await faceapi.tf.ready();
-              estado.iaBackend = faceapi.tf.getBackend() || "webgl";
-            } catch (_) {
-              await faceapi.tf.setBackend("cpu");
-              await faceapi.tf.ready();
-              estado.iaBackend = "cpu";
-            }
-          }
-
           await Promise.all([
-            faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
-            faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
-            faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+            faceapi.nets.ssdMobilenetv1.loadFromUri(MODELS),
+            faceapi.nets.faceLandmark68Net.loadFromUri(MODELS),
+            faceapi.nets.faceRecognitionNet.loadFromUri(MODELS)
           ]);
-          estado.iaDetector = "ssd";
-          estado.iaLista = true;
-          $("pillIA").textContent = "IA lista · " + estado.rostrosListos + " rostros · QR activo";
-        } catch (errSsd) {
+          st.det = "ssd"; st.ia = true;
+        } catch (_) {
           try {
             await Promise.all([
-              faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
-              faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
-              faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+              faceapi.nets.tinyFaceDetector.loadFromUri(MODELS),
+              faceapi.nets.faceLandmark68Net.loadFromUri(MODELS),
+              faceapi.nets.faceRecognitionNet.loadFromUri(MODELS)
             ]);
-            estado.iaDetector = "tiny";
-            estado.iaLista = true;
-          } catch (err) {
-            estado.lastErr = "IA:" + (err.message || String(err));
-          }
+            st.det = "tiny"; st.ia = true;
+          } catch (_) {}
         }
-        actualizarDiag();
+        paintTop();
       }
 
-      function encontrarMejorCoincidencia(descriptor) {
-        var umbral = cfg.umbral || 0.50;
-        var bestDni = "", bestDist = 999, secondDist = 999;
-
-        if (!estado.faceMatcher || !estado.faceMatcher.labeledDescriptors) return null;
-        var list = estado.faceMatcher.labeledDescriptors;
-
+      function bestMatch(vec) {
+        if (!st.matcher) return null;
+        var list = st.matcher.labeledDescriptors, bD = "", bDist = 99, sDist = 99;
         for (var i = 0; i < list.length; i++) {
-          var item = list[i];
-          var dMin = 999;
-          for (var j = 0; j < item.descriptors.length; j++) {
-            var d = faceapi.euclideanDistance(descriptor, item.descriptors[j]);
+          var dMin = 99;
+          for (var j = 0; j < list[i].descriptors.length; j++) {
+            var d = faceapi.euclideanDistance(vec, list[i].descriptors[j]);
             if (d < dMin) dMin = d;
           }
-          if (dMin < bestDist) {
-            secondDist = bestDist;
-            bestDist = dMin;
-            bestDni = item.label;
-          } else if (dMin < secondDist) {
-            secondDist = dMin;
-          }
+          if (dMin < bDist) { sDist = bDist; bDist = dMin; bD = list[i].label; }
+          else if (dMin < sDist) sDist = dMin;
         }
-
-        estado.lastFaceInfo = (bestDni || "-") + "(" + (bestDist < 9 ? bestDist.toFixed(2) : "-") + ")";
-        if (!bestDni || bestDist > umbral) return null;
-        if (list.length > 1 && (secondDist - bestDist) < 0.045) return null;
-        return { dni: bestDni, dist: bestDist };
+        if (!bD || bDist > cfg.umbral || (list.length > 1 && sDist - bDist < 0.045)) return null;
+        return { dni: bD, dist: bDist };
       }
 
-      async function detectarRostro(inputEl) {
-        if (estado.iaDetector === "ssd") {
-          return faceapi
-            .detectSingleFace(inputEl, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.36 }))
-            .withFaceLandmarks()
-            .withFaceDescriptor();
-        }
-        return faceapi
-          .detectSingleFace(inputEl, new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.35 }))
-          .withFaceLandmarks()
-          .withFaceDescriptor();
-      }
-
-      async function bucleFacial() {
-        try {
-          var video = $("camVideo");
-          if (estado.iaLista && estado.faceMatcher && !estado.registrando && video && video.readyState >= 2 && video.videoWidth > 0) {
-            var vw = video.videoWidth, vh = video.videoHeight;
-            var cw = 640, ch = Math.round(640 * (vh / vw));
-            if (faceCanvas.width !== cw || faceCanvas.height !== ch) {
-              faceCanvas.width = cw;
-              faceCanvas.height = ch;
-            }
-            faceCtx.drawImage(video, 0, 0, cw, ch);
-
-            var det = await detectarRostro(faceCanvas);
-            var oval = $("ovalGuide");
-
+      async function loopFace() {
+        var v = $("v");
+        if (st.ia && st.matcher && !st.busy && v && v.readyState >= 2 && v.videoWidth) {
+          try {
+            var cw = 640, ch = Math.round(640 * (v.videoHeight / v.videoWidth));
+            if (fC.width !== cw || fC.height !== ch) { fC.width = cw; fC.height = ch; }
+            fX.drawImage(v, 0, 0, cw, ch);
+            var opts = st.det === "ssd" ? new faceapi.SsdMobilenetv1Options({ minConfidence: 0.36 }) : new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.35 });
+            var det = await faceapi.detectSingleFace(fC, opts).withFaceLandmarks().withFaceDescriptor();
             if (det && det.descriptor) {
-              if (!oval.classList.contains("ok") && !oval.classList.contains("warn")) {
-                oval.classList.add("track");
-              }
-              var match = encontrarMejorCoincidencia(det.descriptor);
-              var ahora = Date.now();
-              if (match) {
-                var necesario = match.dist <= 0.41 ? 1 : 2;
-                if (estado.streakDni === match.dni && (ahora - estado.streakTs) < 2000) {
-                  estado.streakCount++;
-                } else {
-                  estado.streakDni = match.dni;
-                  estado.streakCount = 1;
-                }
-                estado.streakTs = ahora;
-
-                if (estado.streakCount >= necesario) {
-                  estado.streakCount = 0;
-                  ejecutarRegistro(match.dni, "FACIAL");
-                }
-              } else {
-                estado.streakDni = "";
-                estado.streakCount = 0;
-              }
-            } else {
-              oval.classList.remove("track");
-              estado.lastFaceInfo = "sinRostro";
-              estado.streakDni = "";
-              estado.streakCount = 0;
-            }
-            actualizarDiag();
-          }
-        } catch (errF) {
-          estado.lastErr = "F:" + (errF.message || String(errF));
+              if (!$("oval").className) $("oval").className = "track";
+              var m = bestMatch(det.descriptor), now = Date.now();
+              if (m) {
+                st.streakN = (st.streakDni === m.dni && now - st.streakT < 2000) ? st.streakN + 1 : 1;
+                st.streakDni = m.dni; st.streakT = now;
+                if (st.streakN >= (m.dist <= 0.41 ? 1 : 2)) { st.streakN = 0; mark(m.dni, "FACIAL"); }
+              } else { st.streakDni = ""; st.streakN = 0; }
+            } else { if ($("oval").className === "track") $("oval").className = ""; st.streakDni = ""; st.streakN = 0; }
+          } catch (_) {}
         }
-        setTimeout(bucleFacial, 220);
+        setTimeout(loopFace, 240);
       }
 
-      function aplicarEspejoVideo() {
-        var v = $("camVideo");
-        if (cfg.espejo) v.classList.add("mirrored");
-        else v.classList.remove("mirrored");
-      }
-
-      window.iniciarCamara = async function () {
-        $("camErrBox").classList.remove("show");
-        if (estado.stream) {
-          estado.stream.getTracks().forEach(function (t) { t.stop(); });
-          estado.stream = null;
-        }
+      window.startCam = async function () {
+        $("err").classList.remove("open");
+        if (st.stream) st.stream.getTracks().forEach(function (t) { t.stop(); });
         try {
-          var stream = await navigator.mediaDevices.getUserMedia({
-            audio: false,
-            video: {
-              facingMode: { ideal: cfg.facingMode },
-              width: { ideal: 1920, min: 640 },
-              height: { ideal: 1080, min: 480 }
-            }
-          });
-          estado.stream = stream;
-          var video = $("camVideo");
-          video.srcObject = stream;
-          video.onloadedmetadata = function () {
-            estado.camInfo = (video.videoWidth || "?") + "x" + (video.videoHeight || "?");
-            actualizarDiag();
-          };
-          aplicarEspejoVideo();
-          await video.play();
-
-          var track = stream.getVideoTracks()[0];
-          if (track && track.applyConstraints) {
-            try { await track.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch (_) {}
-          }
-
-          estado.camInfo = (video.videoWidth || "?") + "x" + (video.videoHeight || "?");
-          estado.lastErr = "ninguno";
-        } catch (err) {
-          estado.camInfo = "error";
-          estado.lastErr = err.message || String(err);
-          $("camErrTxt").textContent = estado.lastErr;
-          $("camErrBox").classList.add("show");
-        }
-        actualizarDiag();
+          st.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: cfg.facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } } });
+          var v = $("v"); v.srcObject = st.stream; v.classList.toggle("flip", cfg.espejo); await v.play();
+        } catch (e) { $("errTxt").textContent = e.message; $("err").classList.add("open"); }
       };
+      window.switchCam = function () { cfg.facingMode = cfg.facingMode === "user" ? "environment" : "user"; cfg.espejo = cfg.facingMode === "user"; saveLocal(); startCam(); };
 
-      window.cambiarCamara = function () {
-        cfg.facingMode = cfg.facingMode === "user" ? "environment" : "user";
-        cfg.espejo = (cfg.facingMode === "user");
-        guardarCfgLocal();
-        window.iniciarCamara();
-      };
-
-      window.abrirConfig = function () {
-        $("cfgGasUrl").value = cfg.gasUrl;
-        $("cfgModo").value = cfg.modo;
-        $("cfgUmbral").value = String(cfg.umbral);
-        $("cfgEspejo").value = cfg.espejo ? "1" : "0";
-        $("modalConfig").classList.add("open");
-      };
-
-      window.cerrarConfig = function (e) {
-        if (e && e.target !== $("modalConfig")) return;
-        $("modalConfig").classList.remove("open");
-        window.resetHudTimer();
-      };
-
-      window.guardarConfig = function () {
-        cfg.gasUrl = String($("cfgGasUrl").value || "").trim();
-        cfg.modo = String($("cfgModo").value || "AUTO").toUpperCase();
-        var u = parseFloat($("cfgUmbral").value);
-        if (!isNaN(u) && u >= 0.35 && u <= 0.62) cfg.umbral = u;
-        cfg.espejo = $("cfgEspejo").value === "1";
-        guardarCfgLocal();
-        $("pillModo").textContent = "Modo: " + cfg.modo;
-        aplicarEspejoVideo();
-        reconstruirMatcher(estado.alumnos);
-        $("modalConfig").classList.remove("open");
-        window.resetHudTimer();
-        cargarBase();
-      };
-
-      window.recargarBaseAhora = function () {
-        cargarBase();
-        $("modalConfig").classList.remove("open");
-        window.resetHudTimer();
-      };
-
-      $("pillModo").textContent = "Modo: " + cfg.modo;
-      $("btnVoz").textContent = cfg.voz ? "🔊 Voz ON" : "🔇 Voz OFF";
-
-      window.iniciarCamara().then(function () {
-        inicializarMotoresQr();
-        bucleQr();
-        bucleFacial();
-      });
-
-      cargarModelosIA();
-      cargarBase();
-      setInterval(sincronizarEstadoVivo, 4000);
-      setInterval(cargarBase, 180000);
+      $("btnVoz").textContent = cfg.voz ? "🔊 Voz" : "🔇 Voz";
+      if ("BarcodeDetector" in window) try { st.bd = new BarcodeDetector({ formats: ["qr_code"] }); } catch (_) {}
+      startCam().then(function () { loopQr(); loopFace(); });
+      loadIA(); loadBase();
+      setInterval(syncCount, 5000);
+      setInterval(loadBase, 180000);
     })();
   </script>
 </body>
