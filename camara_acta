@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cámara de Actas — C.E.M.G. Juan Lindo</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background: #020617;
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      gap: 12px;
+    }
+    h1 { font-size: 17px; color: #fbbf24; text-align: center; }
+    .visor {
+      position: relative;
+      width: 100%;
+      max-width: 780px;
+      background: #000;
+      border: 2px solid #334155;
+      border-radius: 14px;
+      overflow: hidden;
+      min-height: 280px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    video, img {
+      width: 100%;
+      max-height: 68vh;
+      object-fit: contain;
+      display: block;
+    }
+    .guia {
+      position: absolute;
+      inset: 5% 4%;
+      border: 2px dashed rgba(251, 191, 36, 0.78);
+      border-radius: 10px;
+      pointer-events: none;
+    }
+    .estado {
+      font-size: 12.5px;
+      color: #cbd5e1;
+      text-align: center;
+      padding: 8px;
+    }
+    .barra {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+    }
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 11px 18px;
+      font-size: 13px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .btn-amber { background: #f59e0b; color: #020617; }
+    .btn-green { background: #10b981; color: #020617; }
+    .btn-slate { background: #1e293b; color: #f8fafc; }
+  </style>
+</head>
+<body>
+  <h1>Fotografía de Acta Manuscrita</h1>
+  <div class="visor">
+    <video id="video" autoplay playsinline muted></video>
+    <img id="preview" alt="Vista previa" style="display:none;">
+    <div id="guia" class="guia"></div>
+  </div>
+  <div id="estado" class="estado">Iniciando cámara...</div>
+
+  <div class="barra">
+    <button id="btnLente" type="button" class="btn-slate" onclick="cambiarLente()">Cambiar cámara</button>
+    <button id="btnTomar" type="button" class="btn-amber" onclick="capturar()">Tomar foto</button>
+    <button id="btnRepetir" type="button" class="btn-slate" onclick="repetir()" style="display:none;">Repetir</button>
+    <button id="btnUsar" type="button" class="btn-green" onclick="enviar()" style="display:none;">Usar esta foto</button>
+  </div>
+
+  <script>
+    (function() {
+      var params = new URLSearchParams(window.location.search);
+      var origin = params.get("origin") || "*";
+      var nonce = params.get("nonce") || "";
+      var facing = "environment";
+      var stream = null;
+      var dataUrl = "";
+
+      var video = document.getElementById("video");
+      var preview = document.getElementById("preview");
+      var guia = document.getElementById("guia");
+      var estado = document.getElementById("estado");
+      var btnLente = document.getElementById("btnLente");
+      var btnTomar = document.getElementById("btnTomar");
+      var btnRepetir = document.getElementById("btnRepetir");
+      var btnUsar = document.getElementById("btnUsar");
+
+      function detener() {
+        if (stream) {
+          stream.getTracks().forEach(function(t) { t.stop(); });
+          stream = null;
+        }
+      }
+
+      async function iniciar() {
+        detener();
+        preview.style.display = "none";
+        video.style.display = "block";
+        guia.style.display = "block";
+        btnLente.style.display = "inline-block";
+        btnTomar.style.display = "inline-block";
+        btnRepetir.style.display = "none";
+        btnUsar.style.display = "none";
+        estado.textContent = "Iniciando cámara...";
+
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+            audio: false
+          });
+          video.srcObject = stream;
+          await video.play();
+          estado.textContent = "Encuadre toda la hoja del acta dentro del recuadro y pulse Tomar foto.";
+        } catch (e) {
+          estado.textContent = "No se pudo abrir la cámara (" + (e.name || e.message) + "). Revise los permisos del navegador.";
+        }
+      }
+
+      window.cambiarLente = function() {
+        facing = facing === "environment" ? "user" : "environment";
+        iniciar();
+      };
+
+      window.capturar = function() {
+        if (video.readyState < 2) return;
+        var c = document.createElement("canvas");
+        c.width = video.videoWidth || 1280;
+        c.height = video.videoHeight || 720;
+        c.getContext("2d").drawImage(video, 0, 0, c.width, c.height);
+        dataUrl = c.toDataURL("image/jpeg", 0.92);
+        detener();
+        video.style.display = "none";
+        guia.style.display = "none";
+        preview.src = dataUrl;
+        preview.style.display = "block";
+        btnLente.style.display = "none";
+        btnTomar.style.display = "none";
+        btnRepetir.style.display = "inline-block";
+        btnUsar.style.display = "inline-block";
+        estado.textContent = "Revise que los números se lean nítidos y pulse Usar esta foto.";
+      };
+
+      window.repetir = function() {
+        dataUrl = "";
+        iniciar();
+      };
+
+      window.enviar = function() {
+        if (!dataUrl) return;
+        if (window.opener && !window.opener.closed) {
+          var target = /^https?:\/\//i.test(origin) ? origin : "*";
+          try {
+            window.opener.postMessage({ tipo: "CEMG_FOTO_ACTA", nonce: nonce, foto: dataUrl }, target);
+          } catch (e) {
+            window.opener.postMessage({ tipo: "CEMG_FOTO_ACTA", nonce: nonce, foto: dataUrl }, "*");
+          }
+          window.close();
+        } else {
+          estado.textContent = "No se encontró la ventana principal. Cierre esta pestaña y reintente desde Reportes.";
+        }
+      };
+
+      window.addEventListener("beforeunload", detener);
+      iniciar();
+    })();
+  </script>
+</body>
+</html>
